@@ -8,7 +8,13 @@ This package is personal tooling for a local-agent UI workflow. It is experiment
 
 ## Install
 
-The package is not published to npm. Build a local checkout, then link it into the app as a dev dependency:
+Install it in the app as a dev dependency:
+
+```bash
+pnpm add -D @mikuexe/annotator-effect
+```
+
+To try unreleased changes, build a local checkout and link it instead:
 
 ```bash
 # in the annotator-effect checkout
