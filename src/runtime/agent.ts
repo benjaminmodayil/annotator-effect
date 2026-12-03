@@ -15,7 +15,7 @@ export type Agent = SourceResolver & {
   readonly version: 1;
   /** Registers each root that mounts with it. Pass it to a mount as `BrowserHost.Controllables`. */
   readonly controllables: BrowserHost.Controllables;
-  readonly roots: () => ReadonlyArray<BrowserHost.Controllable>;
+  readonly roots: () => readonly BrowserHost.Controllable[];
   /** Installs the window hook that effect/ui reads at mount time. */
   readonly installHook: () => void;
   /** Asks this window not to show its own overlay, because a parent annotates it. */
@@ -27,7 +27,7 @@ export type Agent = SourceResolver & {
 /** `[componentName, line, column]`, as the injected code registers it. */
 export type RegisteredDefinition = readonly [string, number, number];
 
-export type DefinitionRegistry = Map<string, ReadonlyArray<RegisteredDefinition>>;
+export type DefinitionRegistry = Map<string, readonly RegisteredDefinition[]>;
 
 type DevToolsHook = {
   readonly messageLog: MessageLog.MessageLog;
@@ -67,7 +67,7 @@ export function readAgent(view: Window | null | undefined): Agent | undefined {
  */
 export const numberingLog: MessageLog.MessageLog = {
   enabled: !MessageLog.noop.enabled,
-  record: () => {},
+  record: () => undefined,
 };
 
 function createAgent(slots: WindowSlots): Agent {
@@ -156,13 +156,16 @@ function installHook(
   controllables: BrowserHost.Controllables
 ): void {
   const descriptor = Object.getOwnPropertyDescriptor(slots, DEVTOOLS_HOOK_KEY);
-  if (descriptor?.get && installedHooks.has(descriptor.get)) {
+  // Read for identity and called with the slots object as `this`.
+  // eslint-disable-next-line @typescript-eslint/unbound-method
+  const currentGetter = descriptor?.get;
+  if (currentGetter && installedHooks.has(currentGetter)) {
     return;
   }
 
-  let other = (descriptor?.get ? descriptor.get() : descriptor?.value) as
-    | DevToolsHook
-    | undefined;
+  let other = (
+    currentGetter ? currentGetter.call(slots) : descriptor?.value
+  ) as DevToolsHook | undefined;
 
   const hook: Required<DevToolsHook> = {
     get messageLog() {

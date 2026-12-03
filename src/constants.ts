@@ -13,16 +13,24 @@ export const OVERLAY_ROOT_ATTRIBUTE = "data-mikuexe-annotator-root";
 export const FRAME_TARGET_ATTRIBUTE = "data-mikuexe-annotator-target";
 
 /** The window slot effect/ui reads at mount time in development (effect/ui/html/internal/hotOn.ts). */
-export const DEVTOOLS_HOOK_KEY: unique symbol = Symbol.for("effect/ui/devtools") as never;
+export const DEVTOOLS_HOOK_KEY: unique symbol = Symbol.for(
+  "effect/ui/devtools"
+) as never;
 
 /** The per-window annotator agent. */
-export const AGENT_KEY: unique symbol = Symbol.for("@mikuexe/annotator-effect/agent") as never;
+export const AGENT_KEY: unique symbol = Symbol.for(
+  "@mikuexe/annotator-effect/agent"
+) as never;
 
 /** The component definition registry the injected code writes. */
-export const REGISTRY_KEY: unique symbol = Symbol.for("@mikuexe/annotator-effect/registry") as never;
+export const REGISTRY_KEY: unique symbol = Symbol.for(
+  "@mikuexe/annotator-effect/registry"
+) as never;
 
 /** Set by the Vite plugin's development client before the app's modules run. */
-export const DEV_CLIENT_KEY: unique symbol = Symbol.for("@mikuexe/annotator-effect/dev-client") as never;
+export const DEV_CLIENT_KEY: unique symbol = Symbol.for(
+  "@mikuexe/annotator-effect/dev-client"
+) as never;
 
 /** The virtual module the Vite plugin serves to transformed modules. */
 export const VIRTUAL_RUNTIME_ID = "virtual:@mikuexe/annotator-effect/runtime";

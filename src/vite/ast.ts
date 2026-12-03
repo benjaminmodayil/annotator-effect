@@ -42,7 +42,10 @@ export function stringValue(node: AstNode | null): string | null {
     return node.value;
   }
 
-  if (node?.type === "TemplateLiteral" && children(node, "expressions").length === 0) {
+  if (
+    node?.type === "TemplateLiteral" &&
+    children(node, "expressions").length === 0
+  ) {
     const quasi = children(node, "quasis")[0];
     const cooked = (quasi?.value as { cooked?: unknown } | undefined)?.cooked;
     return typeof cooked === "string" ? cooked : null;
@@ -110,7 +113,7 @@ const SKIPPED_KEYS = new Set(["type", "start", "end", "range", "loc"]);
 
 export type Visitor = {
   /** Return `false` to skip the node's children. */
-  readonly enter?: (node: AstNode, parent: AstNode | null) => boolean | undefined | void;
+  readonly enter?: (node: AstNode, parent: AstNode | null) => unknown;
   readonly leave?: (node: AstNode, parent: AstNode | null) => void;
 };
 

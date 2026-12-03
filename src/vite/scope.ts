@@ -11,14 +11,7 @@ import {
 } from "./ast.js";
 
 export type BindingKind =
-  | "param"
-  | "var"
-  | "let"
-  | "const"
-  | "function"
-  | "class"
-  | "import"
-  | "catch";
+  "param" | "var" | "let" | "const" | "function" | "class" | "import" | "catch";
 
 export type Binding = {
   readonly name: string;
@@ -42,28 +35,18 @@ export class Scope {
     readonly isFunctionScope: boolean
   ) {}
 
-  lookup(name: string): Binding | undefined {
-    let scope: Scope | null = this;
-    while (scope) {
-      const found = scope.bindings.get(name);
-      if (found) {
-        return found;
-      }
-      scope = scope.parent;
-    }
-    return undefined;
+  declare(binding: Binding): void {
+    this.bindings.set(binding.name, binding);
   }
 
   functionScope(): Scope {
-    let scope: Scope = this;
-    while (!scope.isFunctionScope && scope.parent) {
-      scope = scope.parent;
-    }
-    return scope;
+    return this.isFunctionScope || !this.parent
+      ? this
+      : this.parent.functionScope();
   }
 
-  declare(binding: Binding): void {
-    this.bindings.set(binding.name, binding);
+  lookup(name: string): Binding | undefined {
+    return this.bindings.get(name) ?? this.parent?.lookup(name);
   }
 }
 
@@ -201,12 +184,18 @@ function declareImports(module: Scope, node: AstNode) {
           : (nameOf(child(specifier, "imported")) ??
             stringValue(child(specifier, "imported")) ??
             name);
-    module.declare({ name, kind: "import", importSource: source, importedName });
+    module.declare({
+      name,
+      kind: "import",
+      importSource: source,
+      importedName,
+    });
   }
 }
 
 function declareVariables(scope: Scope, node: AstNode) {
-  const kind = node.kind === "var" ? "var" : node.kind === "const" ? "const" : "let";
+  const kind =
+    node.kind === "var" ? "var" : node.kind === "const" ? "const" : "let";
   const target = kind === "var" ? scope.functionScope() : scope;
 
   for (const declarator of children(node, "declarations")) {

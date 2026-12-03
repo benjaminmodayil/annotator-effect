@@ -11,7 +11,8 @@ const MAX_TEXT_LENGTH = 240;
 const MAX_HTML_LENGTH = 640;
 const MAX_SELECTOR_DEPTH = 6;
 const SOURCE_SELECTOR = `[${SOURCE_ATTRIBUTE}]`;
-const SOURCE_ATTRIBUTE_IN_HTML = new RegExp(` ${SOURCE_ATTRIBUTE}="[^"]*"`, "g");
+// Matches SOURCE_ATTRIBUTE as serialized; outerHTML escapes quotes in values.
+const SOURCE_ATTRIBUTE_IN_HTML = / data-effect-ui-source="[^"]*"/g;
 
 /** The effect/ui instance that owns a node (resolution layer A). */
 export type ComponentOwner = {
@@ -43,8 +44,7 @@ export function captureAnnotationTarget(
   const componentStack: ComponentFrame[] = componentPath.map(
     (componentName) => ({
       componentName,
-      definitions:
-        attempt(() => resolver?.definitionsOf(componentName)) ?? [],
+      definitions: attempt(() => resolver?.definitionsOf(componentName)) ?? [],
     })
   );
 
@@ -137,7 +137,12 @@ function resolveSource(
       return { ...location, componentName, kind: "element" };
     }
 
-    if (isSameOwner(owner, attempt(() => resolver?.ownerOf(site)))) {
+    if (
+      isSameOwner(
+        owner,
+        attempt(() => resolver?.ownerOf(site))
+      )
+    ) {
       return { ...location, componentName, kind: "ancestor-element" };
     }
   }
@@ -145,7 +150,8 @@ function resolveSource(
   // Layer C: the innermost component with a recorded definition. A name that
   // several components share gives no single answer; the stack shows them all.
   const frame = componentStack.find((entry) => entry.definitions.length > 0);
-  const definition = frame?.definitions.length === 1 ? frame.definitions[0] : undefined;
+  const definition =
+    frame?.definitions.length === 1 ? frame.definitions[0] : undefined;
   return frame && definition
     ? {
         ...definition,
@@ -166,8 +172,7 @@ function isSameOwner(
   }
 
   return (
-    siteOwner !== undefined &&
-    siteOwner.instance === owner.instance &&
+    siteOwner?.instance === owner.instance &&
     siteOwner.rootPath === owner.rootPath
   );
 }
@@ -181,7 +186,10 @@ function componentPathOf(owner: ComponentOwner): string[] {
     : [owner.component];
 }
 
-function closestAcrossShadow(element: Element, selector: string): Element | null {
+function closestAcrossShadow(
+  element: Element,
+  selector: string
+): Element | null {
   let current: Element | null = element;
 
   while (current) {

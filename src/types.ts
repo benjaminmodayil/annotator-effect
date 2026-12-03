@@ -15,7 +15,8 @@ export type SourceLocation = {
  *   same component instance rendered (layer B, less precise).
  * - `component-definition`: the owning component's definition (layer C).
  */
-export type SourceKind = "element" | "ancestor-element" | "component-definition";
+export type SourceKind =
+  "element" | "ancestor-element" | "component-definition";
 
 export type AnnotationSource = SourceLocation & {
   componentName: string | null;
@@ -72,6 +73,10 @@ export type AnnotatorOutput = "markdown" | "json" | "both";
 
 export type AnnotatorTarget = Document | HTMLIFrameElement | null;
 
+/** The corner the launcher, panel and toasts sit in. */
+export type AnnotatorPosition =
+  "bottom-right" | "bottom-left" | "top-right" | "top-left";
+
 export type AnnotatorOptions = {
   /**
    * Whether the annotator runs. Defaults to `true` when the Vite plugin's
@@ -83,6 +88,11 @@ export type AnnotatorOptions = {
   hotkey?: string;
   /** Clipboard format. Default: `"markdown"`. */
   output?: AnnotatorOutput;
+  /**
+   * Default: `"bottom-right"`. The @effect/ui-devtools launcher also starts
+   * at the bottom right, so pick another corner when both run.
+   */
+  position?: AnnotatorPosition;
   /** The document or same-origin iframe to annotate. Default: `document`. */
   target?: AnnotatorTarget;
   /** Called after the clipboard write succeeds. */

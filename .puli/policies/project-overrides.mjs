@@ -48,6 +48,13 @@ export function projectOverridePolicies() {
         ...tseslint.configs.disableTypeChecked.rules,
         "@typescript-eslint/no-explicit-any": "off",
         "@typescript-eslint/no-non-null-assertion": "off",
+        // Tests set static fixtures, toggle VITEST around their own dev
+        // server and read fixture files by path.
+        "n/no-process-env": "off",
+        "no-unsanitized/property": "off",
+        "require-atomic-updates": "off",
+        "security/detect-non-literal-fs-filename": "off",
+        "security/detect-non-literal-regexp": "off",
         ...currentCodebaseBaselineRules,
       },
     },

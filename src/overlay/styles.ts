@@ -101,6 +101,21 @@ button, textarea { font: inherit; color: inherit; }
   border-color: var(--active-border);
 }
 
+:host([data-position$="left"]) .launcher,
+:host([data-position$="left"]) .panel,
+:host([data-position$="left"]) .toast {
+  right: auto;
+  left: 16px;
+}
+
+:host([data-position^="top"]) .launcher { bottom: auto; top: 16px; }
+
+:host([data-position^="top"]) .panel,
+:host([data-position^="top"]) .toast {
+  bottom: auto;
+  top: 68px;
+}
+
 .box {
   position: fixed;
   border-radius: 6px;

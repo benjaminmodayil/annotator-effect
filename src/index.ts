@@ -25,6 +25,7 @@ export type {
   AnnotatorHandle,
   AnnotatorOptions,
   AnnotatorOutput,
+  AnnotatorPosition,
   AnnotatorTarget,
   ComponentFrame,
   PageContext,

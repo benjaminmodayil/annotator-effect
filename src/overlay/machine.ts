@@ -27,18 +27,18 @@ export type HoverTarget = {
 export type StoredAnnotation = {
   readonly id: string;
   readonly note: string;
-  readonly targets: ReadonlyArray<PickedTarget>;
+  readonly targets: readonly PickedTarget[];
 };
 
 export type Draft = {
-  readonly targets: ReadonlyArray<PickedTarget>;
+  readonly targets: readonly PickedTarget[];
   readonly note: string;
   /** The annotation being edited, or `null` for a new one. */
   readonly editingId: string | null;
 };
 
 type Session = {
-  readonly annotations: ReadonlyArray<StoredAnnotation>;
+  readonly annotations: readonly StoredAnnotation[];
   /** A message for the user, such as a failed copy. */
   readonly notice: string | null;
 };
@@ -287,7 +287,11 @@ const table: TransitionTable = {
       }
 
       const { editingId, targets } = state.draft;
-      const saved: StoredAnnotation = { id: editingId ?? event.id, note, targets };
+      const saved: StoredAnnotation = {
+        id: editingId ?? event.id,
+        note,
+        targets,
+      };
       const editedExists =
         editingId !== null && findAnnotation(state, editingId) !== undefined;
 
@@ -303,7 +307,8 @@ const table: TransitionTable = {
         state.hovered
       );
     },
-    CancelledDraft: (state) => picking({ ...state, notice: null }, state.hovered),
+    CancelledDraft: (state) =>
+      picking({ ...state, notice: null }, state.hovered),
     PreviewedAnnotation: reject,
     ClosedPreview: reject,
     EditedAnnotation: reject,
@@ -386,7 +391,10 @@ export function transition(
   event: OverlayEvent
 ): Transition {
   const handler = table[state.status][event.type] as
-    | ((state: OverlayState, event: OverlayEvent) => OverlayState | typeof reject)
+    | ((
+        state: OverlayState,
+        event: OverlayEvent
+      ) => OverlayState | typeof reject)
     | typeof reject;
   const next = handler === reject ? reject : handler(state, event);
 

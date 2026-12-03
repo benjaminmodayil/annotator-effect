@@ -23,6 +23,7 @@ import type {
   AnnotationCollection,
   AnnotationTarget,
   AnnotatorOutput,
+  AnnotatorPosition,
   AnnotatorTarget,
 } from "../types.js";
 import {
@@ -44,6 +45,7 @@ import { overlayStyles } from "./styles.js";
 export type OverlaySettings = {
   readonly hotkey: string;
   readonly output: AnnotatorOutput;
+  readonly position: AnnotatorPosition;
   readonly target: AnnotatorTarget;
   readonly onCollect: ((payload: AnnotationCollection) => void) | undefined;
 };
@@ -127,7 +129,7 @@ export function mountOverlay(
     return result;
   };
 
-  const collect = async (annotations: ReadonlyArray<StoredAnnotation>) => {
+  const collect = async (annotations: readonly StoredAnnotation[]) => {
     const payload = createAnnotationCollection(
       stripAnnotations(annotations),
       getPageContext(target.document)
@@ -158,11 +160,15 @@ export function mountOverlay(
     if (destroyed) {
       return;
     }
+    host.setAttribute("data-position", settings.position);
     view.render(state, settings, {
       dispatch,
       rectOf: (element, frame) => getRect(element, frame),
       labelOf: (element) => hoverLabel(element, resolver()),
-      viewport: { width: hostWindow.innerWidth, height: hostWindow.innerHeight },
+      viewport: {
+        width: hostWindow.innerWidth,
+        height: hostWindow.innerHeight,
+      },
     });
   };
 
@@ -185,7 +191,7 @@ export function mountOverlay(
 
     const first = path[0] as Node | undefined;
     const activeDocument = target.document;
-    if (!first || first.nodeType !== 1 || !activeDocument) {
+    if (first?.nodeType !== 1 || !activeDocument) {
       return null;
     }
 
@@ -428,12 +434,7 @@ function resolveTarget(
 ): ResolvedTarget {
   const frameConstructor = hostDocument.defaultView?.HTMLIFrameElement;
   if (frameConstructor && target instanceof frameConstructor) {
-    let frameDocument: Document | null = null;
-    try {
-      frameDocument = target.contentDocument;
-    } catch {
-      frameDocument = null;
-    }
+    const frameDocument = contentDocumentOf(target);
     if (!frameDocument) {
       console.warn(
         "@mikuexe/annotator-effect: the target iframe must be same-origin; its contentDocument is not accessible."
@@ -449,6 +450,14 @@ function resolveTarget(
   return { document: hostDocument, frame: null };
 }
 
+function contentDocumentOf(frame: HTMLIFrameElement): Document | null {
+  try {
+    return frame.contentDocument;
+  } catch {
+    return null;
+  }
+}
+
 function getRect(element: Element, frame: HTMLIFrameElement | null): Rect {
   const rect = element.getBoundingClientRect();
   const frameRect = frame?.getBoundingClientRect();
@@ -462,7 +471,7 @@ function getRect(element: Element, frame: HTMLIFrameElement | null): Rect {
 }
 
 function stripAnnotations(
-  annotations: ReadonlyArray<StoredAnnotation>
+  annotations: readonly StoredAnnotation[]
 ): Annotation[] {
   return annotations.map((annotation) => ({
     id: annotation.id,
@@ -538,7 +547,7 @@ function createView(doc: Document): View {
   const make = <K extends keyof HTMLElementTagNameMap>(
     tag: K,
     options: ElementOptions = {},
-    ...children: Array<Node | null | false>
+    ...children: (Node | null | false)[]
   ): HTMLElementTagNameMap[K] => {
     const node = doc.createElement(tag);
     if (options.className) {
@@ -581,10 +590,10 @@ function createView(doc: Document): View {
 
   const pinNodes = new Map<string, HTMLButtonElement>();
   let previewKey: unknown = null;
-  let panelKey: ReadonlyArray<unknown> = [];
+  let panelKey: readonly unknown[] = [];
   let draftCache:
     | {
-        targets: ReadonlyArray<PickedTarget>;
+        targets: readonly PickedTarget[];
         editingId: string | null;
         dialog: HTMLDialogElement;
         textarea: HTMLTextAreaElement;
@@ -598,7 +607,9 @@ function createView(doc: Document): View {
     if (state.status === "drafting") {
       for (const entry of state.draft.targets) {
         if (entry.element.isConnected) {
-          nodes.push(box(context.rectOf(entry.element, entry.frame), "selected"));
+          nodes.push(
+            box(context.rectOf(entry.element, entry.frame), "selected")
+          );
         }
       }
     }
@@ -645,7 +656,9 @@ function createView(doc: Document): View {
           pin.setAttribute("aria-label", `Show annotation ${index + 1}`);
           pin.setAttribute(
             "aria-expanded",
-            String(state.status === "picking" && state.previewId === annotation.id)
+            String(
+              state.status === "picking" && state.previewId === annotation.id
+            )
           );
           pin.style.top = `${Math.max(8, rect.top - 10)}px`;
           pin.style.left = `${Math.max(8, rect.left - 10)}px`;
@@ -697,10 +710,7 @@ function createView(doc: Document): View {
       8,
       Math.min(context.viewport.height - 120, rect.top + rect.height + 8)
     );
-    const left = Math.min(
-      context.viewport.width - 268,
-      Math.max(8, rect.left)
-    );
+    const left = Math.min(context.viewport.width - 268, Math.max(8, rect.left));
     const position = `top:${top}px;left:${left}px`;
 
     if (previewKey === annotation && preview.firstElementChild) {
@@ -736,7 +746,10 @@ function createView(doc: Document): View {
         make(
           "div",
           { className: "preview-header" },
-          make("div", { className: "preview-title", text: `Annotation ${index}` }),
+          make("div", {
+            className: "preview-title",
+            text: `Annotation ${index}`,
+          }),
           make(
             "div",
             { className: "preview-actions" },
@@ -778,15 +791,11 @@ function createView(doc: Document): View {
       8,
       Math.min(context.viewport.height - 260, rect.top + rect.height + 8)
     );
-    const left = Math.min(
-      context.viewport.width - 340,
-      Math.max(8, rect.left)
-    );
+    const left = Math.min(context.viewport.width - 340, Math.max(8, rect.left));
     const position = `top:${top}px;left:${left}px`;
 
     if (
-      draftCache &&
-      draftCache.targets === draft.targets &&
+      draftCache?.targets === draft.targets &&
       draftCache.editingId === draft.editingId
     ) {
       draftCache.dialog.setAttribute("style", position);
@@ -812,7 +821,10 @@ function createView(doc: Document): View {
       },
     });
     textarea.value = draft.note;
-    const notice = make("div", { className: "notice", text: state.notice ?? "" });
+    const notice = make("div", {
+      className: "notice",
+      text: state.notice ?? "",
+    });
     const dialog = make(
       "dialog",
       {
@@ -844,7 +856,8 @@ function createView(doc: Document): View {
           text: draft.editingId ? "Update note" : "Save note",
           attrs: { type: "button", "data-annotator": "save" },
           on: {
-            click: () => dispatchRef({ type: "SavedDraft", id: createAnnotationId() }),
+            click: () =>
+              dispatchRef({ type: "SavedDraft", id: createAnnotationId() }),
           },
         })
       ),
@@ -865,7 +878,10 @@ function createView(doc: Document): View {
     const key = isSessionActive(state)
       ? [state.status, state.annotations, state.notice]
       : [state.status];
-    if (key.length === panelKey.length && key.every((part, i) => part === panelKey[i])) {
+    if (
+      key.length === panelKey.length &&
+      key.every((part, i) => part === panelKey[i])
+    ) {
       return;
     }
     panelKey = key;
@@ -903,7 +919,10 @@ function createView(doc: Document): View {
                   attrs: { type: "button" },
                   on: {
                     click: () =>
-                      dispatchRef({ type: "StartedLinking", id: annotation.id }),
+                      dispatchRef({
+                        type: "StartedLinking",
+                        id: annotation.id,
+                      }),
                   },
                 }),
                 make("button", {
@@ -916,7 +935,10 @@ function createView(doc: Document): View {
                   },
                   on: {
                     click: () =>
-                      dispatchRef({ type: "DeletedAnnotation", id: annotation.id }),
+                      dispatchRef({
+                        type: "DeletedAnnotation",
+                        id: annotation.id,
+                      }),
                   },
                 })
               )
@@ -945,13 +967,19 @@ function createView(doc: Document): View {
         "section",
         {
           className: "panel",
-          attrs: { "aria-label": "Collected annotations", "data-annotator": "panel" },
+          attrs: {
+            "aria-label": "Collected annotations",
+            "data-annotator": "panel",
+          },
         },
         make(
           "div",
           { className: "panel-header" },
           make("strong", { text: "Annotations" }),
-          make("span", { className: "badge", text: String(state.annotations.length) })
+          make("span", {
+            className: "badge",
+            text: String(state.annotations.length),
+          })
         ),
         state.status === "linking" &&
           make("p", {
@@ -970,7 +998,8 @@ function createView(doc: Document): View {
           }),
           collect
         ),
-        state.notice !== null && make("div", { className: "notice", text: state.notice })
+        state.notice !== null &&
+          make("div", { className: "notice", text: state.notice })
       )
     );
   };
@@ -996,7 +1025,11 @@ function createView(doc: Document): View {
           "div",
           {
             className: "toast",
-            attrs: { role: "status", "data-tone": tone, "data-annotator": "toast" },
+            attrs: {
+              role: "status",
+              "data-tone": tone,
+              "data-annotator": "toast",
+            },
           },
           make("div", { className: "toast-title", text: title }),
           make("div", { className: "toast-description", text: description })
@@ -1015,7 +1048,7 @@ function summarizeAnnotation(annotation: StoredAnnotation): string {
     : first;
 }
 
-function summarizeDraft(targets: ReadonlyArray<PickedTarget>): string {
+function summarizeDraft(targets: readonly PickedTarget[]): string {
   if (targets.length === 1) {
     return summarizeTarget(targets[0]?.data);
   }

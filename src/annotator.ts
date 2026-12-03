@@ -27,17 +27,20 @@ type Running = {
   options: AnnotatorOptions;
   overlay: OverlayController | undefined;
   claims: number;
-  unsubscribe: () => void;
+  readonly mount: () => void;
+  readonly unsubscribe: () => void;
 };
 
 const noopHandle: AnnotatorHandle = {
-  update: () => {},
-  stop: () => {},
+  update: () => undefined,
+  stop: () => undefined,
 };
 
 /** Whether the Vite plugin's development client ran in this window. */
 export function isDevClientActive(): boolean {
-  return (globalThis as unknown as Record<symbol, unknown>)[DEV_CLIENT_KEY] === true;
+  return (
+    (globalThis as unknown as Record<symbol, unknown>)[DEV_CLIENT_KEY] === true
+  );
 }
 
 function isEnabled(options: AnnotatorOptions): boolean {
@@ -54,6 +57,7 @@ function settingsOf(options: AnnotatorOptions): OverlaySettings {
   return {
     hotkey: options.hotkey ?? DEFAULT_HOTKEY,
     output: options.output ?? "markdown",
+    position: options.position ?? "bottom-right",
     target: options.target ?? null,
     onCollect: options.onCollect,
   };
@@ -84,18 +88,30 @@ function isAnnotatedByParent(): boolean {
   }
 }
 
-function mountWhenReady(running: Running) {
+function createRunning(options: AnnotatorOptions): Running {
+  const record: Omit<Running, "mount" | "unsubscribe"> = {
+    options,
+    overlay: undefined,
+    claims: 0,
+  };
   const mount = () => {
-    if (running.overlay || running.claims === 0 || isAnnotatedByParent()) {
+    if (record.overlay || record.claims === 0 || isAnnotatedByParent()) {
       return;
     }
-    running.overlay = mountOverlay(
+    record.overlay = mountOverlay(
       document,
-      settingsOf(running.options),
+      settingsOf(record.options),
       (view) => (view === window ? getAgent() : (readAgent(view) ?? null))
     );
   };
+  const unsubscribe = getAgent().onSuppressOverlay(() => {
+    record.overlay?.destroy();
+    record.overlay = undefined;
+  });
+  return Object.assign(record, { mount, unsubscribe });
+}
 
+function mountWhenReady(mount: () => void) {
   if (document.body) {
     mount();
   } else {
@@ -106,48 +122,34 @@ function mountWhenReady(running: Running) {
 /** Claims the overlay and returns the claim's handle. */
 function claimOverlay(options: AnnotatorOptions): AnnotatorHandle {
   const slot = runningSlot();
-  let running = slot.running;
-
-  if (running) {
+  const running = slot.running ?? createRunning(options);
+  slot.running = running;
+  if (running.claims > 0) {
     running.options = mergeOptions(running.options, options);
     running.overlay?.update(settingsOf(running.options));
-    running.claims += 1;
-  } else {
-    const created: Running = {
-      options,
-      overlay: undefined,
-      claims: 1,
-      unsubscribe: () => {},
-    };
-    created.unsubscribe = getAgent().onSuppressOverlay(() => {
-      created.overlay?.destroy();
-      created.overlay = undefined;
-    });
-    slot.running = created;
-    running = created;
   }
-
-  mountWhenReady(running);
+  running.claims += 1;
+  mountWhenReady(running.mount);
 
   let released = false;
-  const current = running;
   return {
     update: (next) => {
-      current.options = mergeOptions(current.options, next);
-      current.overlay?.update(settingsOf(current.options));
+      running.options = mergeOptions(running.options, next);
+      running.overlay?.update(settingsOf(running.options));
     },
     stop: () => {
       if (released) {
         return;
       }
       released = true;
-      current.claims -= 1;
-      if (current.claims > 0) {
+      running.claims -= 1;
+      if (running.claims > 0) {
         return;
       }
-      current.overlay?.destroy();
-      current.unsubscribe();
-      if (slot.running === current) {
+      running.overlay?.destroy();
+      running.overlay = undefined;
+      running.unsubscribe();
+      if (slot.running === running) {
         delete slot.running;
       }
     },
@@ -208,7 +210,7 @@ function layer(options: AnnotatorOptions = {}): Layer.Layer<never> {
         )
       );
     })
-  ) as Layer.Layer<never>;
+  );
 }
 
 export const Annotator: AnnotatorApi = { start, layer };

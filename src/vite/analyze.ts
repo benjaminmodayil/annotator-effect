@@ -52,9 +52,9 @@ export type SkippedSite = {
 };
 
 export type ModuleAnalysis = {
-  readonly sites: ReadonlyArray<ElementSite>;
-  readonly definitions: ReadonlyArray<ComponentDefinition>;
-  readonly skipped: ReadonlyArray<SkippedSite>;
+  readonly sites: readonly ElementSite[];
+  readonly definitions: readonly ComponentDefinition[];
+  readonly skipped: readonly SkippedSite[];
 };
 
 type CallRecord = { readonly node: AstNode; readonly scope: Scope };
@@ -203,7 +203,11 @@ function isHelperType(type: AstNode, scope: Scope): boolean {
 }
 
 /** Whether an expression is a component definition: the call itself or a binding of it. */
-function isDefinition(node: AstNode | null, scope: Scope, context: Context): boolean {
+function isDefinition(
+  node: AstNode | null,
+  scope: Scope,
+  context: Context
+): boolean {
   const expression = unwrap(node);
   if (!expression) {
     return false;
@@ -272,7 +276,9 @@ function resolveFunction(
     return binding.fn;
   }
 
-  const init = binding?.declarator ? unwrap(child(binding.declarator, "init")) : null;
+  const init = binding?.declarator
+    ? unwrap(child(binding.declarator, "init"))
+    : null;
   if (isFunction(init)) {
     return init;
   }
@@ -280,7 +286,9 @@ function resolveFunction(
   if (init?.type === "CallExpression") {
     const callee = unwrap(child(init, "callee"));
     const method =
-      callee?.type === "MemberExpression" ? nameOf(child(callee, "property")) : null;
+      callee?.type === "MemberExpression"
+        ? nameOf(child(callee, "property"))
+        : null;
     const wrapped = unwrap(children(init, "arguments")[0] ?? null);
     if (
       (method === "view" || method === "fragment") &&
@@ -294,7 +302,11 @@ function resolveFunction(
   return null;
 }
 
-function markParameter(fn: AstNode | null, position: number, context: Context): boolean {
+function markParameter(
+  fn: AstNode | null,
+  position: number,
+  context: Context
+): boolean {
   if (!fn) {
     return false;
   }
@@ -309,7 +321,11 @@ function markParameter(fn: AstNode | null, position: number, context: Context): 
   return true;
 }
 
-function isHelper(node: AstNode | null, scope: Scope, context: Context): boolean {
+function isHelper(
+  node: AstNode | null,
+  scope: Scope,
+  context: Context
+): boolean {
   const name = nameOf(node);
   const binding = name ? scope.lookup(name) : undefined;
   return binding !== undefined && context.helpers.has(binding);
@@ -318,7 +334,7 @@ function isHelper(node: AstNode | null, scope: Scope, context: Context): boolean
 // Follows `h` into this module's functions until nothing changes: a local
 // function called with `h` takes it at that position, and `h.lazy(fn)`
 // passes it to `fn` first.
-function propagate(calls: ReadonlyArray<CallRecord>, context: Context) {
+function propagate(calls: readonly CallRecord[], context: Context) {
   let changed = true;
   while (changed) {
     changed = false;
@@ -333,12 +349,18 @@ function propagate(calls: ReadonlyArray<CallRecord>, context: Context) {
         isHelper(child(callee, "object"), scope, context)
       ) {
         changed =
-          markParameter(resolveFunction(args[0] ?? null, scope, context), 0, context) ||
-          changed;
+          markParameter(
+            resolveFunction(args[0] ?? null, scope, context),
+            0,
+            context
+          ) || changed;
         continue;
       }
 
-      const fn = callee?.type === "Identifier" ? resolveFunction(callee, scope, context) : null;
+      const fn =
+        callee?.type === "Identifier"
+          ? resolveFunction(callee, scope, context)
+          : null;
       if (!fn) {
         continue;
       }
@@ -359,12 +381,18 @@ function collectSites(
   const skipped: SkippedSite[] = [];
 
   walkWithScope(program, context.index, (node, parent, scope) => {
-    if (node.type === "MemberExpression" && isHelper(child(node, "object"), scope, context)) {
+    if (
+      node.type === "MemberExpression" &&
+      isHelper(child(node, "object"), scope, context)
+    ) {
       collectMemberSite(node, parent, sites, skipped);
       return;
     }
 
-    if (node.type === "CallExpression" && isExternalCall(node, scope, context)) {
+    if (
+      node.type === "CallExpression" &&
+      isExternalCall(node, scope, context)
+    ) {
       sites.push({
         kind: "external",
         start: node.start,
@@ -389,7 +417,8 @@ function collectMemberSite(
     return;
   }
 
-  const isCallee = parent?.type === "CallExpression" && child(parent, "callee") === member;
+  const isCallee =
+    parent?.type === "CallExpression" && child(parent, "callee") === member;
   if (name === "el") {
     if (isCallee && parent.optional !== true) {
       sites.push({ kind: "el", at: parent.end, position: parent.start });
@@ -410,7 +439,10 @@ function collectMemberSite(
     return;
   }
 
-  if (parent?.type === "MemberExpression" && child(parent, "object") === member) {
+  if (
+    parent?.type === "MemberExpression" &&
+    child(parent, "object") === member
+  ) {
     sites.push({ kind: "chain", at: member.end, position: member.start });
     return;
   }
@@ -430,14 +462,19 @@ function collectMemberSite(
 
 function isAssignmentTarget(member: AstNode, parent: AstNode | null): boolean {
   return (
-    (parent?.type === "AssignmentExpression" && child(parent, "left") === member) ||
+    (parent?.type === "AssignmentExpression" &&
+      child(parent, "left") === member) ||
     parent?.type === "UpdateExpression" ||
     (parent?.type === "UnaryExpression" && parent.operator === "delete")
   );
 }
 
 // A call that receives `h` and whose body this module can't follow.
-function isExternalCall(call: AstNode, scope: Scope, context: Context): boolean {
+function isExternalCall(
+  call: AstNode,
+  scope: Scope,
+  context: Context
+): boolean {
   if (call.optional === true) {
     return false;
   }
@@ -450,7 +487,10 @@ function isExternalCall(call: AstNode, scope: Scope, context: Context): boolean 
   if (!callee || callee.type === "Super" || callee.type === "Import") {
     return false;
   }
-  if (callee.type === "MemberExpression" && isHelper(child(callee, "object"), scope, context)) {
+  if (
+    callee.type === "MemberExpression" &&
+    isHelper(child(callee, "object"), scope, context)
+  ) {
     return false;
   }
   return resolveFunction(callee, scope, context) === null;

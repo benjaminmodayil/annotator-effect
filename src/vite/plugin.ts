@@ -11,7 +11,7 @@ import {
   SOURCE_ATTRIBUTE,
   VIRTUAL_RUNTIME_ID,
 } from "../constants.js";
-import type { AnnotatorOutput } from "../types.js";
+import type { AnnotatorOutput, AnnotatorPosition } from "../types.js";
 import type { AstNode } from "./ast.js";
 import { transformModule } from "./transform.js";
 
@@ -28,6 +28,8 @@ export type AnnotatorEffectPluginOptions = {
   readonly hotkey?: string;
   /** Passed to the injected client. Default `"markdown"`. */
   readonly output?: AnnotatorOutput;
+  /** Passed to the injected client. Default `"bottom-right"`. */
+  readonly position?: AnnotatorPosition;
   /** Directory reported paths are relative to. Default: Vite's `root`. */
   readonly sourceRoot?: string;
 };
@@ -72,6 +74,9 @@ const clientModule = (options: AnnotatorEffectPluginOptions) => {
   if (options.output) {
     settings.output = options.output;
   }
+  if (options.position) {
+    settings.position = options.position;
+  }
   return `import { Annotator } from ${JSON.stringify(PACKAGE_NAME)};
 
 globalThis[Symbol.for(${JSON.stringify(DEV_CLIENT_KEY.description)})] = true;
@@ -91,7 +96,9 @@ Annotator.start({ ...${JSON.stringify(settings)}, enabled: true });
  *
  * Builds, previews and Vitest runs are left untouched.
  */
-export function annotatorEffect(options: AnnotatorEffectPluginOptions = {}): Plugin {
+export function annotatorEffect(
+  options: AnnotatorEffectPluginOptions = {}
+): Plugin {
   const injectClient = options.overlay !== false;
   let sourceRoot = options.sourceRoot ?? process.cwd();
   let base = "/";
@@ -100,7 +107,7 @@ export function annotatorEffect(options: AnnotatorEffectPluginOptions = {}): Plu
     name: PACKAGE_NAME,
     enforce: "pre",
     apply: (_config, env) =>
-      env.command === "serve" && env.isPreview !== true && !("VITEST" in process.env),
+      env.command === "serve" && env.isPreview !== true && !isVitest(),
     config: () => ({
       optimizeDeps: {
         include: [
@@ -139,7 +146,12 @@ export function annotatorEffect(options: AnnotatorEffectPluginOptions = {}): Plu
         code: "effect/ui",
       },
       handler(code, id) {
-        if (id.startsWith("\0") || id.includes("?") || !SCRIPT_ID.test(id) || NODE_MODULES.test(id)) {
+        if (
+          id.startsWith("\0") ||
+          id.includes("?") ||
+          !SCRIPT_ID.test(id) ||
+          NODE_MODULES.test(id)
+        ) {
           return null;
         }
 
@@ -148,7 +160,9 @@ export function annotatorEffect(options: AnnotatorEffectPluginOptions = {}): Plu
             id,
             filePath: relative(sourceRoot, id).split(sep).join("/"),
             parse: (source) =>
-              this.parse(source, { lang: languageOf(id) }) as unknown as AstNode,
+              this.parse(source, {
+                lang: languageOf(id),
+              }) as unknown as AstNode,
             inputMap: inputMapFor(code, id, () => this.getCombinedSourcemap()),
           });
         } catch (error) {
@@ -173,6 +187,22 @@ export function annotatorEffect(options: AnnotatorEffectPluginOptions = {}): Plu
   };
 }
 
+// Like @effect/ui-devtools, stay out of test runs: attributes would show up
+// in every component snapshot.
+function isVitest(): boolean {
+  // eslint-disable-next-line n/no-process-env -- Vitest announces itself only through the environment.
+  return "VITEST" in process.env;
+}
+
+function readSource(id: string): string | null {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- reads the module Vite is transforming.
+    return readFileSync(id, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 function languageOf(id: string): "js" | "jsx" | "ts" | "tsx" {
   if (id.endsWith("x")) {
     return /\.[cm]?tsx$/.test(id) ? "tsx" : "jsx";
@@ -189,13 +219,7 @@ function inputMapFor(
   id: string,
   combined: () => unknown
 ): SourceMapInput | null {
-  let original: string | null = null;
-  try {
-    original = readFileSync(id, "utf8");
-  } catch {
-    original = null;
-  }
-  if (original === code) {
+  if (readSource(id) === code) {
     return null;
   }
 

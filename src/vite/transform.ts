@@ -60,7 +60,9 @@ export function transformModule(
     if (!position) {
       continue;
     }
-    const location = JSON.stringify(`${options.filePath}:${position.line}:${position.column}`);
+    const location = JSON.stringify(
+      `${options.filePath}:${position.line}:${position.column}`
+    );
 
     switch (site.kind) {
       case "chain":
@@ -85,7 +87,9 @@ export function transformModule(
 
   const definitions = analysis.definitions.flatMap((definition) => {
     const position = locate(definition.position);
-    return position ? [[definition.name, position.line, position.column] as const] : [];
+    return position
+      ? [[definition.name, position.line, position.column] as const]
+      : [];
   });
 
   const imports = [

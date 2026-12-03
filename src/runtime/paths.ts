@@ -10,7 +10,10 @@
  */
 
 /** Component names from the root to the owning instance. */
-export function componentNamesFromPath(path: string, rootPath: string): string[] {
+export function componentNamesFromPath(
+  path: string,
+  rootPath: string
+): string[] {
   if (!rootPath.startsWith("/") || !path.startsWith(rootPath)) {
     return [];
   }
