@@ -1,10 +1,32 @@
+# Dependencies and build output
 node_modules/
 dist/
-.npmrc
 examples/*/node_modules/
 examples/*/dist/
-.DS_Store
-*.sarif
 *.tgz
-*.log
+*.tsbuildinfo
+
+# Credentials and local environment
+.npmrc
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Tool caches and reports
+.pnpm-store/
+.fallow/
+.eslintcache
 coverage/
+test-results/
+playwright-report/
+*.sarif
+*.log
+.tmp/
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/

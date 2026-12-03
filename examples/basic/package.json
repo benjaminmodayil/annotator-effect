@@ -1,0 +1,19 @@
+{
+  "name": "annotator-effect-example-basic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mikuexe/annotator-effect": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/ui-devtools": "4.2.0",
+    "vite": "8.4.1"
+  }
+}
