@@ -55,9 +55,14 @@
     "format": "prettier --write .",
     "lint": "eslint . --max-warnings=0 && prettier --check .",
     "package:check": "publint",
+    "prepack": "pnpm run build",
+    "release": "pnpm run check:ci && changeset publish",
     "test": "vitest run",
     "typecheck": "node node_modules/typescript-native/bin/tsc --noEmit && node node_modules/typescript-native/bin/tsc --noEmit -p examples/basic",
     "version-packages": "changeset version"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "effect": "~4.2.0",
