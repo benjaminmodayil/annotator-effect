@@ -8,3 +8,4 @@ examples/*/dist/
 *.tgz
 *.log
 coverage/
+.tmp/
