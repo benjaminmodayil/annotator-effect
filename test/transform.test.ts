@@ -10,7 +10,10 @@ const ATTR = "data-effect-ui-source";
 const parse = (code: string) =>
   parseSync("fixture.ts", code, { lang: "ts" }).program as unknown as AstNode;
 
-function run(code: string, inputMap: Parameters<typeof transformModule>[1]["inputMap"] = null) {
+function run(
+  code: string,
+  inputMap: Parameters<typeof transformModule>[1]["inputMap"] = null
+) {
   return transformModule(code, {
     id: "/project/src/fixture.ts",
     filePath: "src/fixture.ts",
@@ -77,8 +80,12 @@ export const Card = Html.component({ name: "Card", model: Schema.Struct({}), mes
 })
 `;
     const out = run(code)!.code;
-    expect(out).toContain(`html.section.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "html.section")}")`);
-    expect(out).toContain(`html.p.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "html.p")}").children("body")`);
+    expect(out).toContain(
+      `html.section.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "html.section")}")`
+    );
+    expect(out).toContain(
+      `html.p.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "html.p")}").children("body")`
+    );
   });
 
   it("annotates typed helpers and untyped local helpers called with h", () => {
@@ -97,8 +104,12 @@ const unused = (z) => z.div
 `;
     const result = run(code)!;
     const out = result.code;
-    expect(out).toContain(`ui.aside.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "ui.aside")}")`);
-    expect(out).toContain(`x.li.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "x.li")}").children(label)`);
+    expect(out).toContain(
+      `ui.aside.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "ui.aside")}")`
+    );
+    expect(out).toContain(
+      `x.li.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "x.li")}").children(label)`
+    );
     // Never called with h, so neither is touched.
     expect(out).toContain("y.span(label)");
     expect(out).toContain("const unused = (z) => z.div");
@@ -120,9 +131,15 @@ export const Nested = Html.component({ name: "Nested", model: Schema.Array(Schem
 })
 `;
     const out = run(code)!.code;
-    expect(out).toContain(`h.div.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.div")}").children(`);
-    expect(out).toContain(`h.ul.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.ul")}").class("rows")`);
-    expect(out).toContain(`h.li.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.li")}").key(item)`);
+    expect(out).toContain(
+      `h.div.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.div")}").children(`
+    );
+    expect(out).toContain(
+      `h.ul.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.ul")}").class("rows")`
+    );
+    expect(out).toContain(
+      `h.li.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.li")}").key(item)`
+    );
     expect(out).toContain(
       `h.el("x-badge", "new").attr("${ATTR}", "src/fixture.ts:${positionOf(code, 'h.el("x-badge"')}").class("badge")`
     );
@@ -142,11 +159,19 @@ export const Details = Html.component({ name: "Details", model: Schema.Struct({}
 })
 `;
     const out = run(code)!.code;
-    expect(out).toContain(`h.h3.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.h3")}").children("Links")`);
-    expect(out).toContain(`h.p.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.p")}").children("body")`);
+    expect(out).toContain(
+      `h.h3.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.h3")}").children("Links")`
+    );
+    expect(out).toContain(
+      `h.p.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.p")}").children("body")`
+    );
     expect(out).toContain(`__annotatorEffectCall(Collapsible(h, {`);
-    expect(out).toContain(`}), "src/fixture.ts:${positionOf(code, "Collapsible(h")}")`);
-    expect(out).toContain(`import { call as __annotatorEffectCall, register as __annotatorEffectRegister } from "virtual:@mikuexe/annotator-effect/runtime";`);
+    expect(out).toContain(
+      `}), "src/fixture.ts:${positionOf(code, "Collapsible(h")}")`
+    );
+    expect(out).toContain(
+      `import { call as __annotatorEffectCall, register as __annotatorEffectRegister } from "virtual:@mikuexe/annotator-effect/runtime";`
+    );
     // Slot outlets are not elements.
     const slotUse = run(`${header}
 export const Frame = Html.component({ name: "Frame", model: Schema.Struct({}), message: Schema.Never, slots: ["body"] }).make({
@@ -188,9 +213,15 @@ export const Rename = Html.component({ name: "Rename", model: Schema.Struct({ op
     expect(out).not.toContain("field.label.attr");
     expect(out).not.toContain("dialog.title.attr");
     // The builders passed to parts are annotated.
-    expect(out).toContain(`h.button.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.button")}").class("button")`);
-    expect(out).toContain(`__annotatorEffectTag(h.h2, "src/fixture.ts:${positionOf(code, "h.h2")}")`);
-    expect(out).toContain(`__annotatorEffectTag(h.label, "src/fixture.ts:${positionOf(code, "h.label")}")`);
+    expect(out).toContain(
+      `h.button.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "h.button")}").class("button")`
+    );
+    expect(out).toContain(
+      `__annotatorEffectTag(h.h2, "src/fixture.ts:${positionOf(code, "h.h2")}")`
+    );
+    expect(out).toContain(
+      `__annotatorEffectTag(h.label, "src/fixture.ts:${positionOf(code, "h.label")}")`
+    );
     // Kit components get their call site as a fallback.
     expect(out).toContain(`__annotatorEffectCall(Dialog(h, {`);
     expect(out).toContain(`__annotatorEffectCall(Field(h, {`);
@@ -207,11 +238,17 @@ const editorView = EditorDef.view((h, items) =>
 export const Editor = EditorDef.make({ init: () => [], update: ($) => $.model, view: editorView })
 `;
     const out = run(code)!.code;
-    expect(out).toContain(`u.small.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "u.small")}")`);
-    expect(out).toContain(`v.li.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "v.li")}")`);
+    expect(out).toContain(
+      `u.small.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "u.small")}")`
+    );
+    expect(out).toContain(
+      `v.li.attr("${ATTR}", "src/fixture.ts:${positionOf(code, "v.li")}")`
+    );
     expect(out).toContain("counter(h, items.length)");
     expect(out).not.toContain("__annotatorEffectCall(counter");
-    expect(out).toContain(`[["Editor",${positionOf(code, "Html.component").replace(":", ",")}]]`);
+    expect(out).toContain(
+      `[["Editor",${positionOf(code, "Html.component").replace(":", ",")}]]`
+    );
   });
 
   it("leaves shadowed names, other objects and unsafe forms alone", () => {
@@ -236,18 +273,23 @@ export const Safe = Html.component({ name: "Safe", model: Schema.Struct({}), mes
     expect(out).toContain("h.span()\n");
     expect(out).toContain(`h["span"]("computed")`);
     expect(out).toContain(`h.p?.("optional")`);
-    expect(result.analysis.skipped.map((entry) => entry.reason).sort()).toEqual([
-      "computed-member",
-      "optional-call",
-    ]);
+    expect(result.analysis.skipped.map((entry) => entry.reason).sort()).toEqual(
+      ["computed-member", "optional-call"]
+    );
   });
 
   it("does not touch modules without effect/ui component code", () => {
-    expect(run(`export const add = (a: number, b: number) => a + b\n`)).toBeNull();
+    expect(
+      run(`export const add = (a: number, b: number) => a + b\n`)
+    ).toBeNull();
     // A view-like function with no definition, no typed h and no import from effect/ui.
     expect(run(`export const view = (h) => h.div.class("x")\n`)).toBeNull();
     // Look-alike constructors from other modules are not definitions.
-    expect(run(`import { Html } from "./not-effect"\nexport const X = Html.component({ name: "X" }).make({ view: (h) => h.div })\n`)).toBeNull();
+    expect(
+      run(
+        `import { Html } from "./not-effect"\nexport const X = Html.component({ name: "X" }).make({ view: (h) => h.div })\n`
+      )
+    ).toBeNull();
   });
 
   it("returns a source map that maps inserted code back to the original", () => {
@@ -277,14 +319,24 @@ export const Shifted = Html.component({ name: "Shifted", model: Schema.Struct({}
 `;
     // An earlier plugin added a banner and indented one line.
     const earlier = new MagicString(original);
-    earlier.prepend("// banner line one\n// banner line two\nconst injected = 1;\n");
+    earlier.prepend(
+      "// banner line one\n// banner line two\nconst injected = 1;\n"
+    );
     earlier.appendLeft(original.indexOf("h.a.attr"), "    ");
     const shifted = earlier.toString();
-    const inputMap = earlier.generateMap({ hires: true, source: "fixture.ts", includeContent: true });
+    const inputMap = earlier.generateMap({
+      hires: true,
+      source: "fixture.ts",
+      includeContent: true,
+    });
 
     const out = run(shifted, inputMap as never)!.code;
-    expect(out).toContain(`h.nav.attr("${ATTR}", "src/fixture.ts:${positionOf(original, "h.nav")}")`);
-    expect(out).toContain(`h.a.attr("${ATTR}", "src/fixture.ts:${positionOf(original, "h.a.attr")}")`);
+    expect(out).toContain(
+      `h.nav.attr("${ATTR}", "src/fixture.ts:${positionOf(original, "h.nav")}")`
+    );
+    expect(out).toContain(
+      `h.a.attr("${ATTR}", "src/fixture.ts:${positionOf(original, "h.a.attr")}")`
+    );
     expect(out).toContain(
       `[["Shifted",${positionOf(original, "Html.component").replace(":", ",")}]]`
     );

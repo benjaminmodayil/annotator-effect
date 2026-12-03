@@ -68,21 +68,39 @@ describe("annotatorEffect in vite dev", () => {
     const html = await renderFixture(server);
 
     // A renamed `h`, chained.
-    expect(sourceOfId(html, "app-main")).toBe(`src/App.ts:${positionOf(appSource, "ui.main")}`);
+    expect(sourceOfId(html, "app-main")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.main")}`
+    );
     // A typed helper in another module: the element's own line in that module.
-    expect(sourceOfId(html, "panel")).toBe(`src/helpers.ts:${positionOf(helpersSource, "ui.aside")}`);
+    expect(sourceOfId(html, "panel")).toBe(
+      `src/helpers.ts:${positionOf(helpersSource, "ui.aside")}`
+    );
     // Called inside a nested chain.
-    expect(sourceOfId(html, "title")).toBe(`src/App.ts:${positionOf(appSource, "ui.h1")}`);
+    expect(sourceOfId(html, "title")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.h1")}`
+    );
     // Slot content passed to a child component.
-    expect(sourceOfId(html, "summary")).toBe(`src/App.ts:${positionOf(appSource, "ui.h2")}`);
-    expect(sourceOfId(html, "body")).toBe(`src/App.ts:${positionOf(appSource, "ui.p")}`);
+    expect(sourceOfId(html, "summary")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.h2")}`
+    );
+    expect(sourceOfId(html, "body")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.p")}`
+    );
     // Builders handed to kit parts.
-    expect(sourceOfId(html, "switch")).toBe(`src/App.ts:${positionOf(appSource, "ui.button")}`);
-    expect(sourceOfId(html, "thumb")).toBe(`src/App.ts:${positionOf(appSource, "ui.span")}`);
+    expect(sourceOfId(html, "switch")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.button")}`
+    );
+    expect(sourceOfId(html, "thumb")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.span")}`
+    );
     // A kit component that draws its own element gets its call site.
-    expect(sourceOfId(html, "kit-button")).toBe(`src/App.ts:${positionOf(appSource, "Button(ui")}`);
+    expect(sourceOfId(html, "kit-button")).toBe(
+      `src/App.ts:${positionOf(appSource, "Button(ui")}`
+    );
     // A helper typed with an app alias can't be followed; its call site is used.
-    expect(html).toContain(`data-effect-ui-source="src/App.ts:${positionOf(appSource, "Badge(ui")}"`);
+    expect(html).toContain(
+      `data-effect-ui-source="src/App.ts:${positionOf(appSource, "Badge(ui")}"`
+    );
   });
 
   it("traces positions through an earlier transform's source map", async () => {
@@ -96,7 +114,10 @@ describe("annotatorEffect in vite dev", () => {
         const output = new MagicString(code);
         output.prepend("// line added by an earlier plugin\n// and another\n");
         output.appendLeft(code.indexOf("ui.main"), "  ");
-        return { code: output.toString(), map: output.generateMap({ hires: true, source: id }) };
+        return {
+          code: output.toString(),
+          map: output.generateMap({ hires: true, source: id }),
+        };
       },
     };
     server = await startServer([shift, annotatorEffect({ overlay: false })]);
@@ -104,14 +125,20 @@ describe("annotatorEffect in vite dev", () => {
     expect(transformed?.code).toContain("line added by an earlier plugin");
 
     const html = await renderFixture(server);
-    expect(sourceOfId(html, "app-main")).toBe(`src/App.ts:${positionOf(appSource, "ui.main")}`);
-    expect(sourceOfId(html, "title")).toBe(`src/App.ts:${positionOf(appSource, "ui.h1")}`);
+    expect(sourceOfId(html, "app-main")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.main")}`
+    );
+    expect(sourceOfId(html, "title")).toBe(
+      `src/App.ts:${positionOf(appSource, "ui.h1")}`
+    );
   });
 
   it("serves the registry runtime and registers component definitions", async () => {
     server = await startServer([annotatorEffect({ overlay: false })]);
     const transformed = await server.transformRequest("/src/App.ts");
-    expect(transformed?.code).toContain("virtual:@mikuexe/annotator-effect/runtime");
+    expect(transformed?.code).toContain(
+      "virtual:@mikuexe/annotator-effect/runtime"
+    );
     const [line, column] = positionOf(appSource, "Html.component").split(":");
     expect(transformed?.code.replace(/\s+/g, "")).toContain(
       `__annotatorEffectRegister("src/App.ts",[["App",${line},${column}]]);`
@@ -123,21 +150,34 @@ describe("annotatorEffect in vite dev", () => {
       Symbol.for("@mikuexe/annotator-effect/registry")
     ] as Map<string, unknown>;
     expect(registry.get("src/App.ts")).toEqual([
-      ["App", ...positionOf(appSource, "Html.component").split(":").map(Number)],
+      [
+        "App",
+        ...positionOf(appSource, "Html.component").split(":").map(Number),
+      ],
     ]);
-    expect(registry.get("src/Collapsible.ts")).toEqual([["Collapsible", 7, 28]]);
+    expect(registry.get("src/Collapsible.ts")).toEqual([
+      ["Collapsible", 7, 28],
+    ]);
   });
 
   it("injects the client before the app's scripts", async () => {
     server = await startServer([annotatorEffect({ hotkey: "alt+k" })]);
-    const html = await server.transformIndexHtml("/", readFileSync(`${root}/index.html`, "utf8"));
+    const html = await server.transformIndexHtml(
+      "/",
+      readFileSync(`${root}/index.html`, "utf8")
+    );
     const clientIndex = html.indexOf('src="/@mikuexe/annotator-effect/client"');
     expect(clientIndex).toBeGreaterThan(-1);
     expect(clientIndex).toBeLessThan(html.indexOf('src="/src/main.ts"'));
 
-    const client = await server.pluginContainer.load("\0@mikuexe/annotator-effect/client");
-    const clientCode = typeof client === "string" ? client : (client?.code ?? "");
-    expect(clientCode).toContain('Annotator.start({ ...{"hotkey":"alt+k"}, enabled: true })');
+    const client = await server.pluginContainer.load(
+      "\0@mikuexe/annotator-effect/client"
+    );
+    const clientCode =
+      typeof client === "string" ? client : (client?.code ?? "");
+    expect(clientCode).toContain(
+      'Annotator.start({ ...{"hotkey":"alt+k"}, enabled: true })'
+    );
   });
 });
 
@@ -150,7 +190,9 @@ describe("annotatorEffect outside vite dev", () => {
     try {
       expect(apply({}, { command: "serve", mode: "development" })).toBe(true);
       expect(apply({}, { command: "build", mode: "production" })).toBe(false);
-      expect(apply({}, { command: "serve", mode: "production", isPreview: true })).toBe(false);
+      expect(
+        apply({}, { command: "serve", mode: "production", isPreview: true })
+      ).toBe(false);
     } finally {
       process.env.VITEST = vitest;
     }
@@ -172,9 +214,9 @@ describe("annotatorEffect outside vite dev", () => {
     } finally {
       process.env.VITEST = vitest;
     }
-    const outputs = (Array.isArray(output) ? output : [output]) as Array<{
-      output: Array<{ type: string; code?: string; source?: unknown }>;
-    }>;
+    const outputs = (Array.isArray(output) ? output : [output]) as {
+      output: { type: string; code?: string; source?: unknown }[];
+    }[];
     const text = outputs
       .flatMap((result) => result.output)
       .map((file) => file.code ?? String(file.source ?? ""))
