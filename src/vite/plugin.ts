@@ -108,13 +108,16 @@ export function annotatorEffect(
     enforce: "pre",
     apply: (_config, env) =>
       env.command === "serve" && env.isPreview !== true && !isVitest(),
+    // The injected client and the runtime helpers import these; listing
+    // them keeps Vite from finding them late and reloading the page. The
+    // annotator package itself is left to discovery, so a linked copy is
+    // never served from a stale prebundle.
     config: () => ({
       optimizeDeps: {
         include: [
           "effect/ui/View",
           "effect/ui/MessageLog",
           "effect/ui/html/BrowserHost",
-          ...(injectClient ? [PACKAGE_NAME] : []),
         ],
       },
     }),

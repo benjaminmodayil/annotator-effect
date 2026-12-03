@@ -118,7 +118,9 @@ export function mountOverlay(
     }
 
     state = result.state;
-    if (!isSessionActive(previous) && isSessionActive(state)) {
+    // Another top-layer tool, such as the DevTools panel, may have been
+    // raised since; each new session status brings the overlay back on top.
+    if (previous.status !== state.status && isSessionActive(state)) {
       raise(host);
     }
     syncPickingListeners();
