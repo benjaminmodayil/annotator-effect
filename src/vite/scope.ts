@@ -1,0 +1,266 @@
+import type { AstNode } from "./ast.js";
+import {
+  child,
+  children,
+  isFunction,
+  nameOf,
+  parameterIdentifier,
+  parametersOf,
+  stringValue,
+  walk,
+} from "./ast.js";
+
+export type BindingKind =
+  | "param"
+  | "var"
+  | "let"
+  | "const"
+  | "function"
+  | "class"
+  | "import"
+  | "catch";
+
+export type Binding = {
+  readonly name: string;
+  readonly kind: BindingKind;
+  /** The `VariableDeclarator` of a variable bound by a plain identifier. */
+  readonly declarator?: AstNode;
+  /** The declaration of a function binding. */
+  readonly fn?: AstNode;
+  /** The function and parameter index of a plain identifier parameter. */
+  readonly param?: { readonly fn: AstNode; readonly index: number };
+  readonly importSource?: string;
+  /** `"default"`, `"*"` or the exported name. */
+  readonly importedName?: string;
+};
+
+export class Scope {
+  readonly bindings = new Map<string, Binding>();
+
+  constructor(
+    readonly parent: Scope | null,
+    readonly isFunctionScope: boolean
+  ) {}
+
+  lookup(name: string): Binding | undefined {
+    let scope: Scope | null = this;
+    while (scope) {
+      const found = scope.bindings.get(name);
+      if (found) {
+        return found;
+      }
+      scope = scope.parent;
+    }
+    return undefined;
+  }
+
+  functionScope(): Scope {
+    let scope: Scope = this;
+    while (!scope.isFunctionScope && scope.parent) {
+      scope = scope.parent;
+    }
+    return scope;
+  }
+
+  declare(binding: Binding): void {
+    this.bindings.set(binding.name, binding);
+  }
+}
+
+const BLOCK_SCOPE_TYPES = new Set([
+  "BlockStatement",
+  "StaticBlock",
+  "SwitchStatement",
+  "ForStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "CatchClause",
+  "TSModuleBlock",
+]);
+
+/** The lexical scopes of a module, keyed by the node that opens each one. */
+export type ScopeIndex = {
+  readonly module: Scope;
+  readonly scopeOf: ReadonlyMap<AstNode, Scope>;
+};
+
+export function analyzeScopes(program: AstNode): ScopeIndex {
+  const module = new Scope(null, true);
+  const scopeOf = new Map<AstNode, Scope>([[program, module]]);
+  const stack: Scope[] = [module];
+  const current = () => stack[stack.length - 1] ?? module;
+
+  walk(program, {
+    enter: (node) => {
+      if (node === program) {
+        return true;
+      }
+
+      if (node.type === "ImportDeclaration") {
+        declareImports(module, node);
+        return false;
+      }
+
+      if (node.type === "FunctionDeclaration") {
+        const name = nameOf(child(node, "id"));
+        if (name) {
+          current().declare({ name, kind: "function", fn: node });
+        }
+      }
+
+      if (node.type === "ClassDeclaration") {
+        const name = nameOf(child(node, "id"));
+        if (name) {
+          current().declare({ name, kind: "class" });
+        }
+      }
+
+      if (node.type === "VariableDeclaration") {
+        declareVariables(current(), node);
+      }
+
+      if (isFunction(node)) {
+        const scope = new Scope(current(), true);
+        scopeOf.set(node, scope);
+        stack.push(scope);
+        if (node.type === "FunctionExpression") {
+          const name = nameOf(child(node, "id"));
+          if (name) {
+            scope.declare({ name, kind: "function", fn: node });
+          }
+        }
+        declareParameters(scope, node);
+        return true;
+      }
+
+      if (BLOCK_SCOPE_TYPES.has(node.type)) {
+        const scope = new Scope(current(), false);
+        scopeOf.set(node, scope);
+        stack.push(scope);
+        if (node.type === "CatchClause") {
+          const param = child(node, "param");
+          for (const name of patternNames(param)) {
+            scope.declare({ name, kind: "catch" });
+          }
+        }
+      }
+      return true;
+    },
+    leave: (node) => {
+      if (node !== program && scopeOf.has(node)) {
+        stack.pop();
+      }
+    },
+  });
+
+  return { module, scopeOf };
+}
+
+/**
+ * Walks a module with its scope chain: `scope()` is the innermost scope
+ * around the node being visited.
+ */
+export function walkWithScope(
+  program: AstNode,
+  index: ScopeIndex,
+  enter: (node: AstNode, parent: AstNode | null, scope: Scope) => void
+): void {
+  const stack: Scope[] = [];
+  walk(program, {
+    enter: (node, parent) => {
+      const opened = index.scopeOf.get(node);
+      if (opened) {
+        stack.push(opened);
+      }
+      enter(node, parent, stack[stack.length - 1] ?? index.module);
+    },
+    leave: (node) => {
+      if (index.scopeOf.has(node)) {
+        stack.pop();
+      }
+    },
+  });
+}
+
+function declareImports(module: Scope, node: AstNode) {
+  const source = stringValue(child(node, "source"));
+  if (source === null) {
+    return;
+  }
+
+  for (const specifier of children(node, "specifiers")) {
+    const name = nameOf(child(specifier, "local"));
+    if (!name) {
+      continue;
+    }
+    const importedName =
+      specifier.type === "ImportNamespaceSpecifier"
+        ? "*"
+        : specifier.type === "ImportDefaultSpecifier"
+          ? "default"
+          : (nameOf(child(specifier, "imported")) ??
+            stringValue(child(specifier, "imported")) ??
+            name);
+    module.declare({ name, kind: "import", importSource: source, importedName });
+  }
+}
+
+function declareVariables(scope: Scope, node: AstNode) {
+  const kind = node.kind === "var" ? "var" : node.kind === "const" ? "const" : "let";
+  const target = kind === "var" ? scope.functionScope() : scope;
+
+  for (const declarator of children(node, "declarations")) {
+    const id = child(declarator, "id");
+    if (id?.type === "Identifier") {
+      const name = nameOf(id);
+      if (name) {
+        target.declare({ name, kind, declarator });
+      }
+      continue;
+    }
+    for (const name of patternNames(id)) {
+      target.declare({ name, kind });
+    }
+  }
+}
+
+function declareParameters(scope: Scope, fn: AstNode) {
+  parametersOf(fn).forEach((param, index) => {
+    const identifier = parameterIdentifier(param);
+    const name = nameOf(identifier);
+    if (name) {
+      scope.declare({ name, kind: "param", param: { fn, index } });
+      return;
+    }
+    for (const patternName of patternNames(param)) {
+      scope.declare({ name: patternName, kind: "param" });
+    }
+  });
+}
+
+function patternNames(pattern: AstNode | null): string[] {
+  if (!pattern) {
+    return [];
+  }
+
+  switch (pattern.type) {
+    case "Identifier":
+      return [nameOf(pattern) ?? ""].filter(Boolean);
+    case "AssignmentPattern":
+      return patternNames(child(pattern, "left"));
+    case "RestElement":
+      return patternNames(child(pattern, "argument"));
+    case "TSParameterProperty":
+      return patternNames(child(pattern, "parameter"));
+    case "ArrayPattern":
+      return children(pattern, "elements").flatMap(patternNames);
+    case "ObjectPattern":
+      return children(pattern, "properties").flatMap((property) =>
+        property.type === "RestElement"
+          ? patternNames(property)
+          : patternNames(child(property, "value"))
+      );
+    default:
+      return [];
+  }
+}
