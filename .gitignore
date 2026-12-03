@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.npmrc
+examples/*/node_modules/
+examples/*/dist/
+.DS_Store
+*.sarif
+*.tgz
+*.log
+coverage/
