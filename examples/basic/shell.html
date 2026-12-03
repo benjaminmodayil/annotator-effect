@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>annotator-effect review shell</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      header {
+        padding: 10px 16px;
+        border-bottom: 1px solid #000;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: calc(100vh - 42px);
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      Review shell: the annotator here picks elements inside the framed app.
+    </header>
+    <script type="module" src="/src/shell.ts"></script>
+  </body>
+</html>
