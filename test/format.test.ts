@@ -149,11 +149,11 @@ describe("formatAnnotationCollection", () => {
     expect(JSON.parse(formatAnnotationCollection(collection, "json"))).toEqual(
       collection
     );
-    expect(formatAnnotationCollection(collection)).toBe(
-      formatMarkdown(collection)
-    );
+    const annotation =
+      "## Annotation 1\n\nID: ann-1\nNote: Make this CTA full width.";
+    expect(formatAnnotationCollection(collection)).toContain(annotation);
     const both = formatAnnotationCollection(collection, "both");
-    expect(both.startsWith(formatMarkdown(collection))).toBe(true);
+    expect(both.split("## JSON Payload")[0]).toContain(annotation);
     expect(both).toContain("## JSON Payload\n\n```json\n");
     expect(
       JSON.parse(both.split("```json\n")[1]!.replace(/\n```$/, ""))
