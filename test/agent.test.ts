@@ -248,8 +248,8 @@ describe("Annotator.layer", () => {
     expect(document.querySelector("[data-mikuexe-annotator-root]")).toBeNull();
   });
 
-  it("passes an enabled incoming log through", async () => {
-    const entries: unknown[] = [];
+  it("forwards the app and child mount records to an enabled incoming log", async () => {
+    const entries: MessageLog.Entry[] = [];
     const below = Layer.succeed(MessageLog.MessageLog, {
       enabled: true,
       record: (entry) => entries.push(entry),
@@ -258,7 +258,11 @@ describe("Annotator.layer", () => {
       () => undefined,
       Annotator.layer({ enabled: true }).pipe(Layer.provide(below))
     );
-    expect(entries.length).toBeGreaterThan(0);
+    expect(
+      entries
+        .filter((entry) => entry._tag === "Mounted")
+        .map((entry) => entry.path)
+    ).toEqual(["/App", "/App/Child[c1]"]);
   });
 
   it("is a no-op unless enabled or started by the dev client", async () => {
