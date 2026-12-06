@@ -101,10 +101,14 @@ export function mountOverlay(
   const host = hostDocument.createElement("div");
   host.setAttribute(OVERLAY_ROOT_ATTRIBUTE, "");
   const shadow = host.attachShadow({ mode: "open" });
-  const style = hostDocument.createElement("style");
-  style.textContent = overlayStyles;
+  // A constructed sheet is not inline style, so a strict `style-src 'self'`
+  // allows it where a <style> element would be blocked. The sheet must come
+  // from the host document's window to be adoptable there.
+  const sheet = new hostWindow.CSSStyleSheet();
+  sheet.replaceSync(overlayStyles);
+  shadow.adoptedStyleSheets = [sheet];
   const view = createView(hostDocument);
-  shadow.append(style, view.root);
+  shadow.append(view.root);
   (hostDocument.body ?? hostDocument.documentElement).append(host);
 
   const resolver = (): SourceResolver | null =>
@@ -631,14 +635,16 @@ function createView(doc: Document): View {
     boxes.replaceChildren(...nodes);
   };
 
-  const box = (rect: Rect, kind: "hover" | "selected") =>
-    make("div", {
+  const box = (rect: Rect, kind: "hover" | "selected") => {
+    const node = make("div", {
       className: "box",
-      attrs: {
-        "data-kind": kind,
-        style: `top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px`,
-      },
+      attrs: { "data-kind": kind },
     });
+    placeAt(node, rect.top, rect.left);
+    node.style.width = `${rect.width}px`;
+    node.style.height = `${rect.height}px`;
+    return node;
+  };
 
   const renderPins = (state: OverlayState, context: RenderContext) => {
     const seen = new Set<string>();
@@ -713,10 +719,11 @@ function createView(doc: Document): View {
       Math.min(context.viewport.height - 120, rect.top + rect.height + 8)
     );
     const left = Math.min(context.viewport.width - 268, Math.max(8, rect.left));
-    const position = `top:${top}px;left:${left}px`;
 
-    if (previewKey === annotation && preview.firstElementChild) {
-      preview.firstElementChild.setAttribute("style", position);
+    // The preview container only ever holds the dialog built below.
+    const open = preview.firstElementChild as HTMLDialogElement | null;
+    if (previewKey === annotation && open) {
+      placeAt(open, top, left);
       return;
     }
     previewKey = annotation;
@@ -733,48 +740,47 @@ function createView(doc: Document): View {
         on: { click: () => dispatchRef(event) },
       });
 
-    preview.replaceChildren(
-      make(
-        "dialog",
-        {
-          className: "preview",
-          attrs: {
-            open: "",
-            "aria-label": `Annotation ${index}`,
-            style: position,
-            "data-annotator": "preview",
-          },
+    const dialog = make(
+      "dialog",
+      {
+        className: "preview",
+        attrs: {
+          open: "",
+          "aria-label": `Annotation ${index}`,
+          "data-annotator": "preview",
         },
+      },
+      make(
+        "div",
+        { className: "preview-header" },
+        make("div", {
+          className: "preview-title",
+          text: `Annotation ${index}`,
+        }),
         make(
           "div",
-          { className: "preview-header" },
-          make("div", {
-            className: "preview-title",
-            text: `Annotation ${index}`,
+          { className: "preview-actions" },
+          iconButton(`Close annotation ${index}`, "×", "secondary", {
+            type: "ClosedPreview",
           }),
-          make(
-            "div",
-            { className: "preview-actions" },
-            iconButton(`Close annotation ${index}`, "×", "secondary", {
-              type: "ClosedPreview",
-            }),
-            iconButton(`Edit annotation ${index}`, "✎", "secondary", {
-              type: "EditedAnnotation",
-              id: annotation.id,
-            }),
-            iconButton(`Delete annotation ${index}`, "🗑", "danger", {
-              type: "DeletedAnnotation",
-              id: annotation.id,
-            })
-          )
-        ),
-        make("div", { className: "note", text: annotation.note }),
-        make("div", {
-          className: "meta",
-          text: summarizeAnnotation(annotation),
-        })
-      )
+          iconButton(`Edit annotation ${index}`, "✎", "secondary", {
+            type: "EditedAnnotation",
+            id: annotation.id,
+          }),
+          iconButton(`Delete annotation ${index}`, "🗑", "danger", {
+            type: "DeletedAnnotation",
+            id: annotation.id,
+          })
+        )
+      ),
+      make("div", { className: "note", text: annotation.note }),
+      make("div", {
+        className: "meta",
+        text: summarizeAnnotation(annotation),
+      })
     );
+    placeAt(dialog, top, left);
+    preview.replaceChildren(dialog);
   };
 
   const renderPopover = (state: OverlayState, context: RenderContext) => {
@@ -794,13 +800,12 @@ function createView(doc: Document): View {
       Math.min(context.viewport.height - 260, rect.top + rect.height + 8)
     );
     const left = Math.min(context.viewport.width - 340, Math.max(8, rect.left));
-    const position = `top:${top}px;left:${left}px`;
 
     if (
       draftCache?.targets === draft.targets &&
       draftCache.editingId === draft.editingId
     ) {
-      draftCache.dialog.setAttribute("style", position);
+      placeAt(draftCache.dialog, top, left);
       if (draftCache.textarea.value !== draft.note) {
         draftCache.textarea.value = draft.note;
       }
@@ -834,7 +839,6 @@ function createView(doc: Document): View {
         attrs: {
           open: "",
           "aria-label": "Add source annotation",
-          style: position,
           "data-annotator": "draft",
         },
       },
@@ -865,6 +869,7 @@ function createView(doc: Document): View {
       ),
       notice
     );
+    placeAt(dialog, top, left);
     popover.replaceChildren(dialog);
     draftCache = {
       targets: draft.targets,
@@ -1041,6 +1046,15 @@ function createView(doc: Document): View {
     },
     dispose: () => clearTimeout(toastTimer),
   };
+}
+
+/**
+ * Positions an overlay node through CSSOM. A strict `style-src` blocks a
+ * `style` attribute set from a string, but not CSSOM writes.
+ */
+function placeAt(node: HTMLElement, top: number, left: number) {
+  node.style.setProperty("top", `${top}px`);
+  node.style.setProperty("left", `${left}px`);
 }
 
 function summarizeAnnotation(annotation: StoredAnnotation): string {
