@@ -244,6 +244,7 @@ The overlay renders plain DOM in an open shadow root, driven by an explicit stat
 - When another top-layer tool, such as an open DevTools panel, covers the overlay, the overlay raises itself again on each status change; a tool that raises itself later can still cover it.
 - A modal dialog opened with `showModal()` makes the rest of the page inert, which can include the overlay's buttons.
 - Collect needs clipboard permission; it falls back to a hidden textarea and `execCommand("copy")`, and shows a failure in the panel and a toast.
+- The overlay styles its shadow root with an adopted constructed stylesheet and positions through CSSOM, so it runs under a strict `style-src 'self'` with no nonce; adopted stylesheets need Chrome 73+, Firefox 101+, or Safari 16.4+.
 
 ## Local example
 

@@ -6,6 +6,7 @@ import type {
   OverlayController,
   OverlaySettings,
 } from "../src/overlay/overlay.js";
+import { overlayStyles } from "../src/overlay/styles.js";
 import type { AnnotationCollection } from "../src/types.js";
 
 const ATTR = "data-effect-ui-source";
@@ -277,5 +278,150 @@ describe("overlay position", () => {
     expect(controller.host.getAttribute("data-position")).toBe("bottom-left");
     controller.update(settings({ position: "top-right" }));
     expect(controller.host.getAttribute("data-position")).toBe("top-right");
+  });
+});
+
+/**
+ * Records each inline style that `style-src 'self'` would block: a `style`
+ * attribute written as a string. CSSOM writes such as `node.style.top` are
+ * allowed. The DOM reflects them into the `style` attribute too, and
+ * happy-dom does that through `setAttribute` inside `setProperty`, so writes
+ * made there are not recorded.
+ */
+function recordBlockedInlineStyles(): string[] {
+  const blocked: string[] = [];
+  let cssomDepth = 0;
+  const setProperty = CSSStyleDeclaration.prototype.setProperty;
+  vi.spyOn(CSSStyleDeclaration.prototype, "setProperty").mockImplementation(
+    function (this: CSSStyleDeclaration, ...args) {
+      cssomDepth += 1;
+      try {
+        setProperty.apply(this, args);
+      } finally {
+        cssomDepth -= 1;
+      }
+    }
+  );
+  const setAttribute = Element.prototype.setAttribute;
+  vi.spyOn(Element.prototype, "setAttribute").mockImplementation(function (
+    this: Element,
+    name,
+    value
+  ) {
+    if (name.toLowerCase() === "style" && cssomDepth === 0) {
+      blocked.push(value);
+    }
+    setAttribute.call(this, name, value);
+  });
+  return blocked;
+}
+
+function placeElement(
+  element: Element,
+  rect: { top: number; left: number; width: number; height: number }
+) {
+  vi.spyOn(element, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(rect.left, rect.top, rect.width, rect.height)
+  );
+}
+
+const positionOf = (selector: string) => {
+  const node = ui(selector)!;
+  return { top: node.style.top, left: node.style.left };
+};
+
+describe("overlay under a strict style-src", () => {
+  it("styles the shadow root with one adopted sheet and no <style> element", () => {
+    mount();
+    const shadow = overlay!.host.shadowRoot!;
+    const expected = new CSSStyleSheet();
+    expected.replaceSync(overlayStyles);
+
+    expect(shadow.querySelectorAll("style")).toHaveLength(0);
+    expect(shadow.adoptedStyleSheets).toHaveLength(1);
+    const rules = [...shadow.adoptedStyleSheets[0]!.cssRules].map(
+      (rule) => rule.cssText
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules).toEqual([...expected.cssRules].map((rule) => rule.cssText));
+  });
+
+  it("positions the note and preview dialogs through CSSOM, not a style attribute", () => {
+    const blocked = recordBlockedInlineStyles();
+    const title = document.querySelector("h2")!;
+    placeElement(title, { top: 100, left: 40, width: 200, height: 30 });
+    mount();
+
+    press("a", { altKey: true, code: "KeyA" });
+    click(title);
+    expect(positionOf('[data-annotator="draft"]')).toEqual({
+      top: "138px",
+      left: "40px",
+    });
+
+    typeNote("Bigger title");
+    ui('[data-annotator="save"]')!.click();
+    ui('[data-annotator="pin"]')!.click();
+    expect(positionOf('[data-annotator="preview"]')).toEqual({
+      top: "138px",
+      left: "40px",
+    });
+    expect(blocked).toEqual([]);
+  });
+
+  it("moves an open dialog on re-render without writing a style attribute", () => {
+    const blocked = recordBlockedInlineStyles();
+    const title = document.querySelector("h2")!;
+    placeElement(title, { top: 100, left: 40, width: 200, height: 30 });
+    mount();
+
+    press("a", { altKey: true, code: "KeyA" });
+    click(title);
+    const draft = ui('[data-annotator="draft"]');
+    placeElement(title, { top: 300, left: 120, width: 200, height: 30 });
+    typeNote("Bigger title");
+    expect(ui('[data-annotator="draft"]')).toBe(draft);
+    expect(positionOf('[data-annotator="draft"]')).toEqual({
+      top: "338px",
+      left: "120px",
+    });
+
+    ui('[data-annotator="save"]')!.click();
+    ui('[data-annotator="pin"]')!.click();
+    const preview = ui('[data-annotator="preview"]');
+    placeElement(title, { top: 200, left: 60, width: 200, height: 30 });
+    pointerOver(document.querySelector("#plain")!);
+    expect(ui('[data-annotator="preview"]')).toBe(preview);
+    expect(positionOf('[data-annotator="preview"]')).toEqual({
+      top: "238px",
+      left: "60px",
+    });
+    expect(blocked).toEqual([]);
+  });
+
+  it("sizes hover and selection outlines through CSSOM", () => {
+    const blocked = recordBlockedInlineStyles();
+    const title = document.querySelector("h2")!;
+    placeElement(title, { top: 100, left: 40, width: 200, height: 30 });
+    mount();
+
+    press("a", { altKey: true, code: "KeyA" });
+    pointerOver(title);
+    click(title);
+    for (const kind of ["hover", "selected"]) {
+      const box = ui(`.box[data-kind="${kind}"]`)!;
+      expect({
+        top: box.style.top,
+        left: box.style.left,
+        width: box.style.width,
+        height: box.style.height,
+      }).toEqual({
+        top: "100px",
+        left: "40px",
+        width: "200px",
+        height: "30px",
+      });
+    }
+    expect(blocked).toEqual([]);
   });
 });
