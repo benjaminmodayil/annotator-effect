@@ -116,8 +116,14 @@ beforeEach(resetWindow);
 afterEach(resetWindow);
 
 describe("agent", () => {
-  it("resolves owners of nodes in roots mounted after the hook", async () => {
+  it("resolves owners of mounted nodes only after the hook is installed", async () => {
     const agent = getAgent();
+    const untrackedOwner = await withMountedApp(
+      () => agent.ownerOf(document.querySelector("#app-title")!),
+      Layer.succeed(BrowserHost.Controllables, agent.controllables)
+    );
+    expect(untrackedOwner).toBeUndefined();
+
     agent.installHook();
 
     const owners = await withMountedApp(() => ({
@@ -140,15 +146,6 @@ describe("agent", () => {
     });
     expect(owners.text?.component).toBe("Child");
     expect(agent.roots()).toEqual([]);
-  });
-
-  it("cannot resolve owners without the hook: effect/ui numbers instances only with an enabled log", async () => {
-    const agent = getAgent();
-    const owner = await withMountedApp(
-      () => agent.ownerOf(document.querySelector("#app-title")!),
-      Layer.succeed(BrowserHost.Controllables, agent.controllables)
-    );
-    expect(owner).toBeUndefined();
   });
 
   it("reads component definitions from the registry by name", () => {
