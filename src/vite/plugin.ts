@@ -14,6 +14,10 @@ import {
 import type { AnnotatorOutput, AnnotatorPosition } from "../types.js";
 import type { AstNode } from "./ast.js";
 import { transformModule } from "./transform.js";
+import type {
+  TransformModuleOptions,
+  TransformModuleResult,
+} from "./transform.js";
 
 export type AnnotatorEffectPluginOptions = {
   /**
@@ -84,6 +88,43 @@ Annotator.start({ ...${JSON.stringify(settings)}, enabled: true });
 `;
 };
 
+type ModuleHookContext = {
+  readonly sourceRoot: string;
+  readonly inputMap: NonNullable<TransformModuleOptions["inputMap"]> | null;
+  readonly parse: (source: string) => AstNode;
+  readonly warn: (message: string) => void;
+};
+
+/** Transforms one module, and warns instead of failing when it cannot be parsed. */
+function annotateModule(
+  code: string,
+  id: string,
+  context: ModuleHookContext
+): TransformModuleResult | null {
+  if (
+    id.startsWith("\0") ||
+    id.includes("?") ||
+    !SCRIPT_ID.test(id) ||
+    NODE_MODULES.test(id)
+  ) {
+    return null;
+  }
+
+  try {
+    return transformModule(code, {
+      id,
+      filePath: relative(context.sourceRoot, id).split(sep).join("/"),
+      parse: context.parse,
+      inputMap: context.inputMap,
+    });
+  } catch (error) {
+    context.warn(
+      `skipped source annotation for ${id}: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return null;
+  }
+}
+
 /**
  * The development half of the annotator. In `vite dev` only, it
  *
@@ -149,31 +190,15 @@ export function annotatorEffect(
         code: "effect/ui",
       },
       handler(code, id) {
-        if (
-          id.startsWith("\0") ||
-          id.includes("?") ||
-          !SCRIPT_ID.test(id) ||
-          NODE_MODULES.test(id)
-        ) {
-          return null;
-        }
-
-        try {
-          return transformModule(code, {
-            id,
-            filePath: relative(sourceRoot, id).split(sep).join("/"),
-            parse: (source) =>
-              this.parse(source, {
-                lang: languageOf(id),
-              }) as unknown as AstNode,
-            inputMap: inputMapFor(code, id, () => this.getCombinedSourcemap()),
-          });
-        } catch (error) {
-          this.warn(
-            `skipped source annotation for ${id}: ${error instanceof Error ? error.message : String(error)}`
-          );
-          return null;
-        }
+        return annotateModule(code, id, {
+          sourceRoot,
+          parse: (source) =>
+            this.parse(source, {
+              lang: languageOf(id),
+            }) as unknown as AstNode,
+          inputMap: inputMapFor(code, id, () => this.getCombinedSourcemap()),
+          warn: (message) => this.warn(message),
+        });
       },
     },
     transformIndexHtml: () =>

@@ -9,7 +9,7 @@ import type { SourceMap } from "magic-string";
 
 import { SOURCE_ATTRIBUTE, VIRTUAL_RUNTIME_ID } from "../constants.js";
 import { analyzeModule } from "./analyze.js";
-import type { ModuleAnalysis } from "./analyze.js";
+import type { ElementSite, ModuleAnalysis } from "./analyze.js";
 import type { AstNode } from "./ast.js";
 
 const TAG_HELPER = "__annotatorEffectTag";
@@ -36,6 +36,35 @@ export type TransformModuleResult = {
   readonly analysis: ModuleAnalysis;
 };
 
+type HelperUse = { readonly tag: boolean; readonly call: boolean };
+
+/** Writes the annotation for one site into `output` and reports the helpers it needs. */
+function annotateSite(
+  output: MagicString,
+  site: ElementSite,
+  location: string
+): HelperUse {
+  const attribute = JSON.stringify(SOURCE_ATTRIBUTE);
+  switch (site.kind) {
+    case "chain":
+    case "el":
+      output.appendLeft(site.at, `.attr(${attribute}, ${location})`);
+      return { tag: false, call: false };
+    case "call":
+      output.appendLeft(site.at, `.attr(${attribute}, ${location}).children`);
+      return { tag: false, call: false };
+    case "value":
+      output.appendRight(site.start, `${TAG_HELPER}(`);
+      output.prependLeft(site.end, `, ${location})`);
+      return { tag: true, call: false };
+    case "external":
+    default:
+      output.appendRight(site.start, `${CALL_HELPER}(`);
+      output.prependLeft(site.end, `, ${location})`);
+      return { tag: false, call: true };
+  }
+}
+
 /**
  * Adds source attributes to the element builders of one module and
  * registers its component definitions. Returns `null` when the module has
@@ -52,7 +81,6 @@ export function transformModule(
 
   const locate = createLocator(code, options.inputMap ?? null);
   const output = new MagicString(code);
-  const attribute = JSON.stringify(SOURCE_ATTRIBUTE);
   const used = { tag: false, call: false };
 
   for (const site of analysis.sites) {
@@ -63,26 +91,9 @@ export function transformModule(
     const location = JSON.stringify(
       `${options.filePath}:${position.line}:${position.column}`
     );
-
-    switch (site.kind) {
-      case "chain":
-      case "el":
-        output.appendLeft(site.at, `.attr(${attribute}, ${location})`);
-        break;
-      case "call":
-        output.appendLeft(site.at, `.attr(${attribute}, ${location}).children`);
-        break;
-      case "value":
-        used.tag = true;
-        output.appendRight(site.start, `${TAG_HELPER}(`);
-        output.prependLeft(site.end, `, ${location})`);
-        break;
-      case "external":
-        used.call = true;
-        output.appendRight(site.start, `${CALL_HELPER}(`);
-        output.prependLeft(site.end, `, ${location})`);
-        break;
-    }
+    const needs = annotateSite(output, site, location);
+    used.tag = used.tag || needs.tag;
+    used.call = used.call || needs.call;
   }
 
   const definitions = analysis.definitions.flatMap((definition) => {
