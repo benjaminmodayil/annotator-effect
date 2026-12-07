@@ -67,6 +67,72 @@ export type ScopeIndex = {
   readonly scopeOf: ReadonlyMap<AstNode, Scope>;
 };
 
+/** Declares the names a statement-level node binds in the scope around it. */
+function declareStatementNode(
+  scope: Scope,
+  module: Scope,
+  node: AstNode
+): void {
+  if (node.type === "ImportDeclaration") {
+    declareImports(module, node);
+    return;
+  }
+
+  if (node.type === "FunctionDeclaration") {
+    const name = nameOf(child(node, "id"));
+    if (name) {
+      scope.declare({ name, kind: "function", fn: node });
+    }
+    return;
+  }
+
+  if (node.type === "ClassDeclaration") {
+    const name = nameOf(child(node, "id"));
+    if (name) {
+      scope.declare({ name, kind: "class" });
+    }
+    return;
+  }
+
+  if (node.type === "VariableDeclaration") {
+    declareVariables(scope, node);
+  }
+}
+
+/** Opens the scope a function node carries, including its own name and parameters. */
+function openFunctionScope(
+  node: AstNode,
+  parent: Scope,
+  scopeOf: Map<AstNode, Scope>
+): Scope {
+  const scope = new Scope(parent, true);
+  scopeOf.set(node, scope);
+  if (node.type === "FunctionExpression") {
+    const name = nameOf(child(node, "id"));
+    if (name) {
+      scope.declare({ name, kind: "function", fn: node });
+    }
+  }
+  declareParameters(scope, node);
+  return scope;
+}
+
+/** Opens the scope a block-level node carries, and binds a catch parameter when it has one. */
+function openBlockScope(
+  node: AstNode,
+  parent: Scope,
+  scopeOf: Map<AstNode, Scope>
+): Scope {
+  const scope = new Scope(parent, false);
+  scopeOf.set(node, scope);
+  if (node.type === "CatchClause") {
+    for (const name of patternNames(child(node, "param"))) {
+      scope.declare({ name, kind: "catch" });
+    }
+  }
+  return scope;
+}
+
 export function analyzeScopes(program: AstNode): ScopeIndex {
   const module = new Scope(null, true);
   const scopeOf = new Map<AstNode, Scope>([[program, module]]);
@@ -80,52 +146,19 @@ export function analyzeScopes(program: AstNode): ScopeIndex {
       }
 
       if (node.type === "ImportDeclaration") {
-        declareImports(module, node);
+        declareStatementNode(module, module, node);
         return false;
       }
 
-      if (node.type === "FunctionDeclaration") {
-        const name = nameOf(child(node, "id"));
-        if (name) {
-          current().declare({ name, kind: "function", fn: node });
-        }
-      }
-
-      if (node.type === "ClassDeclaration") {
-        const name = nameOf(child(node, "id"));
-        if (name) {
-          current().declare({ name, kind: "class" });
-        }
-      }
-
-      if (node.type === "VariableDeclaration") {
-        declareVariables(current(), node);
-      }
+      declareStatementNode(current(), module, node);
 
       if (isFunction(node)) {
-        const scope = new Scope(current(), true);
-        scopeOf.set(node, scope);
-        stack.push(scope);
-        if (node.type === "FunctionExpression") {
-          const name = nameOf(child(node, "id"));
-          if (name) {
-            scope.declare({ name, kind: "function", fn: node });
-          }
-        }
-        declareParameters(scope, node);
+        stack.push(openFunctionScope(node, current(), scopeOf));
         return true;
       }
 
       if (BLOCK_SCOPE_TYPES.has(node.type)) {
-        const scope = new Scope(current(), false);
-        scopeOf.set(node, scope);
-        stack.push(scope);
-        if (node.type === "CatchClause") {
-          const param = child(node, "param");
-          for (const name of patternNames(param)) {
-            scope.declare({ name, kind: "catch" });
-          }
-        }
+        stack.push(openBlockScope(node, current(), scopeOf));
       }
       return true;
     },
