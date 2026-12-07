@@ -11,7 +11,7 @@ export type AstNode = {
   readonly [key: string]: unknown;
 };
 
-export function isNode(value: unknown): value is AstNode {
+function isNode(value: unknown): value is AstNode {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -71,7 +71,7 @@ export function unwrap(node: AstNode | null): AstNode | null {
   return current;
 }
 
-export const FUNCTION_TYPES = new Set([
+const FUNCTION_TYPES = new Set([
   "FunctionDeclaration",
   "FunctionExpression",
   "ArrowFunctionExpression",

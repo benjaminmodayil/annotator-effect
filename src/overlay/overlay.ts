@@ -499,7 +499,7 @@ function hoverLabel(element: Element, resolver: SourceResolver | null): string {
   return where ? `${name} · ${where}` : name;
 }
 
-export function summarizeTarget(target: AnnotationTarget | undefined): string {
+function summarizeTarget(target: AnnotationTarget | undefined): string {
   if (!target) {
     return "Source unavailable";
   }
@@ -1071,7 +1071,7 @@ function summarizeDraft(targets: readonly PickedTarget[]): string {
   return `${targets.length} elements selected`;
 }
 
-export class OverlayNotReadyError extends Error {
+class OverlayNotReadyError extends Error {
   override readonly name = "OverlayNotReadyError";
   constructor() {
     super("The overlay received an event before its first render.");

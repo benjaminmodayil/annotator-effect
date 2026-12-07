@@ -12,9 +12,9 @@ import { analyzeModule } from "./analyze.js";
 import type { ModuleAnalysis } from "./analyze.js";
 import type { AstNode } from "./ast.js";
 
-export const TAG_HELPER = "__annotatorEffectTag";
-export const CALL_HELPER = "__annotatorEffectCall";
-export const REGISTER_HELPER = "__annotatorEffectRegister";
+const TAG_HELPER = "__annotatorEffectTag";
+const CALL_HELPER = "__annotatorEffectCall";
+const REGISTER_HELPER = "__annotatorEffectRegister";
 
 export type TransformModuleOptions = {
   /** The module id, used as the source map's source. */

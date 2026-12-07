@@ -169,7 +169,7 @@ function pushComponentStack(
   stack.forEach((frame) => lines.push(`- ${formatFrame(frame)}`));
 }
 
-export function formatFrame(frame: ComponentFrame): string {
+function formatFrame(frame: ComponentFrame): string {
   const sites = frame.definitions.map(formatLocation).filter(Boolean);
 
   if (sites.length === 0) {

@@ -43,7 +43,7 @@ function getPressedKey(event: KeyboardEvent): string {
   return event.key.toLowerCase();
 }
 
-export function parseHotkey(hotkey: string): ParsedHotkey {
+function parseHotkey(hotkey: string): ParsedHotkey {
   const parts = hotkey
     .toLowerCase()
     .split("+")
