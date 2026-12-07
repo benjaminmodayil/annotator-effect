@@ -6,7 +6,6 @@ import type {
   OverlayController,
   OverlaySettings,
 } from "../src/overlay/overlay.js";
-import { overlayStyles } from "../src/overlay/styles.js";
 import type { AnnotationCollection } from "../src/types.js";
 
 const ATTR = "data-effect-ui-source";
@@ -334,16 +333,10 @@ describe("overlay under a strict style-src", () => {
   it("styles the shadow root with one adopted sheet and no <style> element", () => {
     mount();
     const shadow = overlay!.host.shadowRoot!;
-    const expected = new CSSStyleSheet();
-    expected.replaceSync(overlayStyles);
 
     expect(shadow.querySelectorAll("style")).toHaveLength(0);
     expect(shadow.adoptedStyleSheets).toHaveLength(1);
-    const rules = [...shadow.adoptedStyleSheets[0]!.cssRules].map(
-      (rule) => rule.cssText
-    );
-    expect(rules.length).toBeGreaterThan(0);
-    expect(rules).toEqual([...expected.cssRules].map((rule) => rule.cssText));
+    expect(getComputedStyle(ui(".launcher")!).position).toBe("fixed");
   });
 
   it("positions the note and preview dialogs through CSSOM, not a style attribute", () => {

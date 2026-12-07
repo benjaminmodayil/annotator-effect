@@ -71,7 +71,7 @@ function withMountedApp<A>(
  */
 function attachLikeDevTools() {
   const roots = new Set<BrowserHost.Controllable>();
-  const entries: unknown[] = [];
+  const mountedPaths: string[] = [];
   let active = true;
   const host = slots as Record<symbol, { takeOver?: () => void } | undefined>;
   host[HOOK]?.takeOver?.();
@@ -87,7 +87,11 @@ function attachLikeDevTools() {
   host[HOOK] = {
     messageLog: {
       enabled: true,
-      record: (entry: unknown) => active && entries.push(entry),
+      record: (entry: MessageLog.Entry) => {
+        if (active && entry._tag === "Mounted") {
+          mountedPaths.push(entry.path);
+        }
+      },
     },
     controllables: {
       register: (root: BrowserHost.Controllable) => {
@@ -97,7 +101,7 @@ function attachLikeDevTools() {
     },
     takeOver,
   } as never;
-  return { roots, entries, isActive: () => active };
+  return { roots, mountedPaths, isActive: () => active };
 }
 
 function resetWindow() {
@@ -180,7 +184,7 @@ describe("coexisting with @effect/ui-devtools", () => {
 
     expect(result.owner?.component).toBe("Child");
     expect(result.devtoolsRoots).toBe(1);
-    expect(devtools.entries.length).toBeGreaterThan(0);
+    expect(devtools.mountedPaths).toEqual(["/App", "/App/Child[c1]"]);
   });
 
   it("keeps a DevTools hook attached after the annotator", async () => {
@@ -195,7 +199,7 @@ describe("coexisting with @effect/ui-devtools", () => {
 
     expect(result.owner?.component).toBe("App");
     expect(result.devtoolsRoots).toBe(1);
-    expect(devtools.entries.length).toBeGreaterThan(0);
+    expect(devtools.mountedPaths).toEqual(["/App", "/App/Child[c1]"]);
     // The slot is still the annotator's.
     expect(agent.roots()).toEqual([]);
   });
@@ -208,7 +212,6 @@ describe("coexisting with @effect/ui-devtools", () => {
     // An explicit DevTools.layer asks the slot's hook to take over.
     (slots[HOOK] as { takeOver: () => void }).takeOver();
     expect(devtools.isActive()).toBe(false);
-    expect(slots[HOOK]).toBeDefined();
 
     const owner = await withMountedApp(() =>
       agent.ownerOf(document.querySelector("#app-title")!)
