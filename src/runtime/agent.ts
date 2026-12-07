@@ -25,9 +25,9 @@ export type Agent = SourceResolver & {
 };
 
 /** `[componentName, line, column]`, as the injected code registers it. */
-export type RegisteredDefinition = readonly [string, number, number];
+type RegisteredDefinition = readonly [string, number, number];
 
-export type DefinitionRegistry = Map<string, readonly RegisteredDefinition[]>;
+type DefinitionRegistry = Map<string, readonly RegisteredDefinition[]>;
 
 type DevToolsHook = {
   readonly messageLog: MessageLog.MessageLog;

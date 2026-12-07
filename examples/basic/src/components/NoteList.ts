@@ -8,7 +8,7 @@ const Note = Schema.Struct({
   done: Schema.Boolean,
 });
 
-export const NoteListMessage = UiSchema.TaggedEnum({
+const NoteListMessage = UiSchema.TaggedEnum({
   ClickedNote: { id: Schema.String },
 });
 

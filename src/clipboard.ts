@@ -36,6 +36,6 @@ function copyWithTextarea(text: string, targetDocument: Document) {
   }
 }
 
-export class ClipboardCopyError extends Error {
+class ClipboardCopyError extends Error {
   override readonly name = "ClipboardCopyError";
 }

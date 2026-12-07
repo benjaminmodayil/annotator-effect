@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-export const CollapsibleMessage = UiSchema.TaggedEnum({ ClickedToggle: {} });
+const CollapsibleMessage = UiSchema.TaggedEnum({ ClickedToggle: {} });
 
 // A component with named slots: it owns the frame and the open state, and
 // its parent fills `summary` and `body` with its own `h`.
