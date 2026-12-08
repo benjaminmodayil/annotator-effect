@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 import type { SourceMapInput } from "@jridgewell/trace-mapping";
-import type { Plugin } from "vite";
+import type { HtmlTagDescriptor, Plugin } from "vite";
 
 import {
   CLIENT_URL,
@@ -141,49 +141,23 @@ export function annotatorEffect(
   options: AnnotatorEffectPluginOptions = {}
 ): Plugin {
   const injectClient = options.overlay !== false;
-  let sourceRoot = options.sourceRoot ?? process.cwd();
-  let base = "/";
+  const state: PluginState = {
+    sourceRoot: options.sourceRoot ?? process.cwd(),
+    base: "/",
+  };
 
   return {
     name: PACKAGE_NAME,
     enforce: "pre",
     apply: (_config, env) =>
       env.command === "serve" && env.isPreview !== true && !isVitest(),
-    // The injected client and the runtime helpers import these; listing
-    // them keeps Vite from finding them late and reloading the page. The
-    // annotator package itself is left to discovery, so a linked copy is
-    // never served from a stale prebundle.
-    config: () => ({
-      optimizeDeps: {
-        include: [
-          "effect/ui/View",
-          "effect/ui/MessageLog",
-          "effect/ui/html/BrowserHost",
-        ],
-      },
-    }),
+    config: () => dependencyPrebundle(),
     configResolved: (config) => {
-      sourceRoot = options.sourceRoot ?? config.root;
-      base = config.base;
+      state.sourceRoot = options.sourceRoot ?? config.root;
+      state.base = config.base;
     },
-    resolveId: (id) => {
-      if (id === VIRTUAL_RUNTIME_ID) {
-        return RESOLVED_RUNTIME_ID;
-      }
-      if (injectClient && id === CLIENT_URL) {
-        return RESOLVED_CLIENT_ID;
-      }
-      return undefined;
-    },
-    load: (id) => {
-      if (id === RESOLVED_RUNTIME_ID) {
-        return runtimeModule;
-      }
-      if (injectClient && id === RESOLVED_CLIENT_ID) {
-        return clientModule(options);
-      }
-      return undefined;
-    },
+    resolveId: (id) => resolveVirtualId(id, injectClient),
+    load: (id) => loadVirtualModule(id, injectClient, options),
     transform: {
       filter: {
         id: { include: SCRIPT_ID, exclude: NODE_MODULES },
@@ -191,7 +165,7 @@ export function annotatorEffect(
       },
       handler(code, id) {
         return annotateModule(code, id, {
-          sourceRoot,
+          sourceRoot: state.sourceRoot,
           parse: (source) =>
             this.parse(source, {
               lang: languageOf(id),
@@ -202,16 +176,62 @@ export function annotatorEffect(
       },
     },
     transformIndexHtml: () =>
-      injectClient
-        ? [
-            {
-              tag: "script",
-              // Vite prefixes the page's own URLs with `base`, not a plugin's tags.
-              attrs: { type: "module", src: base.slice(0, -1) + CLIENT_URL },
-              injectTo: "head-prepend",
-            },
-          ]
-        : [],
+      injectClient ? [clientScriptTag(state.base)] : [],
+  };
+}
+
+/** The values `configResolved` fills in; hooks before it read the defaults. */
+type PluginState = {
+  sourceRoot: string;
+  base: string;
+};
+
+function resolveVirtualId(id: string, injectClient: boolean) {
+  if (id === VIRTUAL_RUNTIME_ID) {
+    return RESOLVED_RUNTIME_ID;
+  }
+  if (injectClient && id === CLIENT_URL) {
+    return RESOLVED_CLIENT_ID;
+  }
+  return undefined;
+}
+
+function loadVirtualModule(
+  id: string,
+  injectClient: boolean,
+  options: AnnotatorEffectPluginOptions
+) {
+  if (id === RESOLVED_RUNTIME_ID) {
+    return runtimeModule;
+  }
+  if (injectClient && id === RESOLVED_CLIENT_ID) {
+    return clientModule(options);
+  }
+  return undefined;
+}
+
+function clientScriptTag(base: string): HtmlTagDescriptor {
+  return {
+    tag: "script",
+    // Vite prefixes the page's own URLs with `base`, not a plugin's tags.
+    attrs: { type: "module", src: base.slice(0, -1) + CLIENT_URL },
+    injectTo: "head-prepend",
+  };
+}
+
+// The injected client and the runtime helpers import these; listing them
+// keeps Vite from finding them late and reloading the page. The annotator
+// package itself is left to discovery, so a linked copy is never served
+// from a stale prebundle.
+function dependencyPrebundle() {
+  return {
+    optimizeDeps: {
+      include: [
+        "effect/ui/View",
+        "effect/ui/MessageLog",
+        "effect/ui/html/BrowserHost",
+      ],
+    },
   };
 }
 

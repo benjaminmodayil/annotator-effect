@@ -1,7 +1,14 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
   "ignorePatterns": ["!.puli/**"],
-  "entry": [".puli/eslint/*.mjs", "examples/basic/src/shell.ts"],
+  "entry": ["examples/basic/src/shell.ts"],
+  // The eslint configs are tooling, not shipped code, so their plugin imports
+  // are not production dependencies.
+  "supportEntry": [".puli/eslint/*.mjs"],
   "ignoreDependencies": ["typescript-native"],
-  "ignoreUnresolvedImports": ["/src/render.ts"]
+  "ignoreUnresolvedImports": ["/src/render.ts"],
+  "health": {
+    // Test files: long describe() blocks and test churn are not production maintainability debt.
+    "ignore": ["**/*.test.ts", "test/**"]
+  }
 }

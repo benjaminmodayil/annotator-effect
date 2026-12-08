@@ -3,6 +3,7 @@ import { formatLocation } from "../format.js";
 import type { AnnotationTarget } from "../types.js";
 import { isSessionActive } from "./machine.js";
 import type {
+  Draft,
   HoverTarget,
   OverlayEvent,
   OverlayState,
@@ -411,12 +412,11 @@ function draftPlacement(
   };
 }
 
-function draftDialog(
+function draftTextarea(
   make: MakeElement,
   dispatchRef: DispatchRef,
-  state: Extract<OverlayState, { status: "drafting" }>
-) {
-  const { draft } = state;
+  draft: Draft
+): HTMLTextAreaElement {
   const textarea = make("textarea", {
     attrs: {
       rows: "4",
@@ -432,6 +432,45 @@ function draftDialog(
     },
   });
   textarea.value = draft.note;
+  return textarea;
+}
+
+function draftActions(
+  make: MakeElement,
+  dispatchRef: DispatchRef,
+  draft: Draft
+): HTMLElement {
+  return make(
+    "div",
+    { className: "actions" },
+    make("button", {
+      className: "secondary",
+      text: "Cancel",
+      attrs: { type: "button" },
+      on: { click: () => dispatchRef.current({ type: "CancelledDraft" }) },
+    }),
+    make("button", {
+      className: "primary",
+      text: draft.editingId ? "Update note" : "Save note",
+      attrs: { type: "button", "data-annotator": "save" },
+      on: {
+        click: () =>
+          dispatchRef.current({
+            type: "SavedDraft",
+            id: createAnnotationId(),
+          }),
+      },
+    })
+  );
+}
+
+function draftDialog(
+  make: MakeElement,
+  dispatchRef: DispatchRef,
+  state: Extract<OverlayState, { status: "drafting" }>
+) {
+  const { draft } = state;
+  const textarea = draftTextarea(make, dispatchRef, draft);
   const notice = make("div", {
     className: "notice",
     text: state.notice ?? "",
@@ -452,28 +491,7 @@ function draftDialog(
       text: summarizeDraft(draft.targets),
     }),
     textarea,
-    make(
-      "div",
-      { className: "actions" },
-      make("button", {
-        className: "secondary",
-        text: "Cancel",
-        attrs: { type: "button" },
-        on: { click: () => dispatchRef.current({ type: "CancelledDraft" }) },
-      }),
-      make("button", {
-        className: "primary",
-        text: draft.editingId ? "Update note" : "Save note",
-        attrs: { type: "button", "data-annotator": "save" },
-        on: {
-          click: () =>
-            dispatchRef.current({
-              type: "SavedDraft",
-              id: createAnnotationId(),
-            }),
-        },
-      })
-    ),
+    draftActions(make, dispatchRef, draft),
     notice
   );
   return { parts: { dialog, textarea, notice } };
