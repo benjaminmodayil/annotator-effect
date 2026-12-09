@@ -81,7 +81,11 @@ describe("componentNamesFromPath", () => {
     ]);
   });
 
-  it("returns nothing for paths outside the root or malformed paths", () => {
+  it("reads a valid path and rejects paths outside the root or malformed paths", () => {
+    expect(componentNamesFromPath("/App/Row[a]", "/App")).toEqual([
+      "App",
+      "Row",
+    ]);
     expect(componentNamesFromPath("/Other/X[]", "/App")).toEqual([]);
     expect(componentNamesFromPath("/App/NoKey", "/App")).toEqual([]);
     expect(componentNamesFromPath("/App/Row[a]/b]", "/App")).toEqual([]);
@@ -217,8 +221,8 @@ describe("captureAnnotationTarget", () => {
     });
   });
 
-  it("survives a resolver that throws", () => {
-    document.body.innerHTML = "<p>x</p>";
+  it("captures the element and its source even if owner lookup throws", () => {
+    document.body.innerHTML = `<p ${ATTR}="src/App.ts:4:7">Still here</p>`;
     const target = captureAnnotationTarget(document.querySelector("p")!, {
       ownerOf: () => {
         throw new Error("boom");
@@ -227,7 +231,14 @@ describe("captureAnnotationTarget", () => {
         throw new Error("boom");
       },
     });
-    expect(target.source).toBeNull();
+    expect(target.element.text).toBe("Still here");
+    expect(target.source).toEqual({
+      filePath: "src/App.ts",
+      lineNumber: 4,
+      columnNumber: 7,
+      componentName: null,
+      kind: "element",
+    });
     expect(target.componentPath).toEqual([]);
   });
 });
