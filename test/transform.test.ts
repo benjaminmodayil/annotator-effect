@@ -1,3 +1,4 @@
+import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 import MagicString from "magic-string";
 import { parseSync } from "vite";
 import { describe, expect, it } from "vitest";
@@ -278,21 +279,25 @@ export const Safe = Html.component({ name: "Safe", model: Schema.Struct({}), mes
     );
   });
 
-  it("does not touch modules without effect/ui component code", () => {
+  it("only annotates builders recognized as effect/ui code", () => {
     expect(
       run(`export const add = (a: number, b: number) => a + b\n`)
     ).toBeNull();
     // A view-like function with no definition, no typed h and no import from effect/ui.
     expect(run(`export const view = (h) => h.div.class("x")\n`)).toBeNull();
     // Look-alike constructors from other modules are not definitions.
+    const source = `import { Html } from "./not-effect"
+export const X = Html.component({ name: "X" }).make({ view: (h) => h.div.class("x") })
+`;
+    expect(run(source)).toBeNull();
     expect(
-      run(
-        `import { Html } from "./not-effect"\nexport const X = Html.component({ name: "X" }).make({ view: (h) => h.div })\n`
-      )
-    ).toBeNull();
+      run(source.replace("./not-effect", "effect/ui/html"))?.code
+    ).toContain(
+      'h.div.attr("data-effect-ui-source", "src/fixture.ts:2:68").class("x")'
+    );
   });
 
-  it("returns a source map that maps inserted code back to the original", () => {
+  it("maps a call after the inserted source attribute back to its original location", () => {
     const code = `${header}
 export const Mapped = Html.component({ name: "Mapped", model: Schema.Struct({}), message: Schema.Never }).make({
   init: () => ({}),
@@ -301,9 +306,18 @@ export const Mapped = Html.component({ name: "Mapped", model: Schema.Struct({}),
 })
 `;
     const result = run(code)!;
-    expect(result.map.sources).toEqual(["/project/src/fixture.ts"]);
-    expect(result.map.sourcesContent?.[0]).toBe(code);
-    expect(result.map.mappings.length).toBeGreaterThan(0);
+    const [line, column] = positionOf(result.code, '.class("end")')
+      .split(":")
+      .map(Number) as [number, number];
+    expect(line).toBe(8);
+    expect(column).toBeGreaterThan(24);
+    expect(
+      originalPositionFor(new TraceMap(result.map.toString()), {
+        line,
+        column: column - 1,
+      })
+    ).toMatchObject({ source: "/project/src/fixture.ts", line: 8, column: 23 });
+    expect(result.map.sourcesContent).toEqual([code]);
   });
 
   it("reports original positions when earlier transforms shifted the code", () => {

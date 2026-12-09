@@ -260,14 +260,23 @@ describe("overlay", () => {
 
   it("removes itself and its listeners on destroy", () => {
     const controller = mount();
+    const action = document.querySelector("#action")!;
+    const pageClicks: string[] = [];
+    action.addEventListener("click", () =>
+      pageClicks.push(action.textContent!)
+    );
+    expect(document.querySelector("[data-mikuexe-annotator-root]")).toBe(
+      controller.host
+    );
     press("a", { altKey: true, code: "KeyA" });
+    click(action);
+    expect(pageClicks).toEqual([]);
+    expect(overlay!.state().status).toBe("drafting");
     controller.destroy();
     overlay = undefined;
     expect(document.querySelector("[data-mikuexe-annotator-root]")).toBeNull();
-    const pageClicks = vi.fn();
-    document.querySelector("#action")!.addEventListener("click", pageClicks);
-    click(document.querySelector("#action")!);
-    expect(pageClicks).toHaveBeenCalledTimes(1);
+    click(action);
+    expect(pageClicks).toEqual(["Act"]);
   });
 });
 

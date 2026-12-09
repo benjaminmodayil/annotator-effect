@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import MagicString from "magic-string";
 import { build, createServer } from "vite";
 import type { Plugin, ViteDevServer } from "vite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { REGISTRY_KEY } from "../src/constants.js";
+import { getAgent } from "../src/runtime/agent.js";
 import { annotatorEffect } from "../src/vite/index.js";
 
 const root = fileURLToPath(new URL("fixtures/app", import.meta.url));
@@ -133,31 +135,21 @@ describe("annotatorEffect in vite dev", () => {
     );
   });
 
-  it("serves the registry runtime and registers component definitions", async () => {
-    server = await startServer([annotatorEffect({ overlay: false })]);
-    const transformed = await server.transformRequest("/src/App.ts");
-    expect(transformed?.code).toContain(
-      "virtual:@mikuexe/annotator-effect/runtime"
-    );
-    const [line, column] = positionOf(appSource, "Html.component").split(":");
-    expect(transformed?.code.replace(/\s+/g, "")).toContain(
-      `__annotatorEffectRegister("src/App.ts",[["App",${line},${column}]]);`
-    );
-    expect(transformed?.map).toBeTruthy();
+  it("makes component definitions available to capture after rendering", async () => {
+    vi.stubGlobal(REGISTRY_KEY, undefined);
+    try {
+      server = await startServer([annotatorEffect({ overlay: false })]);
+      await renderFixture(server);
 
-    await renderFixture(server);
-    const registry = (globalThis as Record<symbol, unknown>)[
-      Symbol.for("@mikuexe/annotator-effect/registry")
-    ] as Map<string, unknown>;
-    expect(registry.get("src/App.ts")).toEqual([
-      [
-        "App",
-        ...positionOf(appSource, "Html.component").split(":").map(Number),
-      ],
-    ]);
-    expect(registry.get("src/Collapsible.ts")).toEqual([
-      ["Collapsible", 7, 28],
-    ]);
+      expect(getAgent().definitionsOf("App")).toEqual([
+        { filePath: "src/App.ts", lineNumber: 12, columnNumber: 20 },
+      ]);
+      expect(getAgent().definitionsOf("Collapsible")).toEqual([
+        { filePath: "src/Collapsible.ts", lineNumber: 7, columnNumber: 28 },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("injects the client before the app's scripts", async () => {
