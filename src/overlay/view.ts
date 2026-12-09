@@ -271,6 +271,22 @@ function createPreview(make: MakeElement, dispatchRef: DispatchRef) {
   return { node, render };
 }
 
+// Both popovers sit under their anchor and stay inside the viewport, so each
+// one passes the space its own dialog needs.
+function placeNearRect(
+  rect: { top: number; left: number; width: number; height: number },
+  viewport: { width: number; height: number },
+  dialog: { height: number; width: number }
+): { top: number; left: number } {
+  return {
+    top: Math.max(
+      8,
+      Math.min(viewport.height - dialog.height, rect.top + rect.height + 8)
+    ),
+    left: Math.min(viewport.width - dialog.width, Math.max(8, rect.left)),
+  };
+}
+
 function previewPlacement(
   annotation: StoredAnnotation,
   context: RenderContext
@@ -279,13 +295,7 @@ function previewPlacement(
   const rect = first
     ? context.rectOf(first.element, first.frame)
     : { top: 8, left: 8, width: 0, height: 0 };
-  return {
-    top: Math.max(
-      8,
-      Math.min(context.viewport.height - 120, rect.top + rect.height + 8)
-    ),
-    left: Math.min(context.viewport.width - 268, Math.max(8, rect.left)),
-  };
+  return placeNearRect(rect, context.viewport, { height: 120, width: 268 });
 }
 
 function previewDialog(
@@ -403,13 +413,7 @@ function draftPlacement(
   const rect = last
     ? context.rectOf(last.element, last.frame)
     : { top: 8, left: 8, width: 0, height: 0 };
-  return {
-    top: Math.max(
-      8,
-      Math.min(context.viewport.height - 260, rect.top + rect.height + 8)
-    ),
-    left: Math.min(context.viewport.width - 340, Math.max(8, rect.left)),
-  };
+  return placeNearRect(rect, context.viewport, { height: 260, width: 340 });
 }
 
 function draftTextarea(
