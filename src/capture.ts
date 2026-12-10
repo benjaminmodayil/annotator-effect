@@ -120,6 +120,32 @@ export function trimText(value: string, maxLength: number): string {
   return `${normalized.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
 }
 
+// Layer A/B: a source attribute on the element or on an ancestor it owns.
+function siteSource(
+  element: Element,
+  owner: ComponentOwner | undefined,
+  resolver: SourceResolver | null,
+  site: Element | null,
+  location: SourceLocation | null
+): AnnotationSource | null {
+  if (!site || !location) {
+    return null;
+  }
+  const componentName = owner?.component ?? null;
+  if (site === element) {
+    return { ...location, componentName, kind: "element" };
+  }
+  if (
+    isSameOwner(
+      owner,
+      attempt(() => resolver?.ownerOf(site))
+    )
+  ) {
+    return { ...location, componentName, kind: "ancestor-element" };
+  }
+  return null;
+}
+
 function resolveSource(
   element: Element,
   owner: ComponentOwner | undefined,
@@ -130,21 +156,9 @@ function resolveSource(
   const location = parseSourceAttribute(
     site?.getAttribute(SOURCE_ATTRIBUTE) ?? null
   );
-  const componentName = owner?.component ?? null;
-
-  if (site && location) {
-    if (site === element) {
-      return { ...location, componentName, kind: "element" };
-    }
-
-    if (
-      isSameOwner(
-        owner,
-        attempt(() => resolver?.ownerOf(site))
-      )
-    ) {
-      return { ...location, componentName, kind: "ancestor-element" };
-    }
+  const fromSite = siteSource(element, owner, resolver, site, location);
+  if (fromSite) {
+    return fromSite;
   }
 
   // Layer C: the innermost component with a recorded definition. A name that
