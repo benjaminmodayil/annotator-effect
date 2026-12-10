@@ -98,19 +98,35 @@ type Context = {
 
 // `Html.component({ name: "…" })`, `Component.define({ name: "…" })`, or
 // either imported by name, from an effect/ui module.
+function constructorNameOf(
+  callee: AstNode | null,
+  scope: Scope
+): string | null {
+  if (callee?.type === "MemberExpression" && !callee.computed) {
+    return importedFromEffectUi(child(callee, "object"), scope)
+      ? nameOf(child(callee, "property"))
+      : null;
+  }
+  return callee?.type === "Identifier"
+    ? effectUiImportName(callee, scope)
+    : null;
+}
+
+function definitionName(options: AstNode): string | null {
+  for (const property of children(options, "properties")) {
+    if (property.type === "Property" && propertyKey(property) === "name") {
+      return stringValue(unwrap(child(property, "value")));
+    }
+  }
+  return null;
+}
+
 function componentDefinitionOf(
   call: AstNode,
   scope: Scope
 ): ComponentDefinition | null {
   const callee = unwrap(child(call, "callee"));
-  const constructorName =
-    callee?.type === "MemberExpression" && !callee.computed
-      ? importedFromEffectUi(child(callee, "object"), scope)
-        ? nameOf(child(callee, "property"))
-        : null
-      : callee?.type === "Identifier"
-        ? effectUiImportName(callee, scope)
-        : null;
+  const constructorName = constructorNameOf(callee, scope);
   if (constructorName !== "component" && constructorName !== "define") {
     return null;
   }
@@ -120,14 +136,9 @@ function componentDefinitionOf(
     return null;
   }
 
-  for (const property of children(options, "properties")) {
-    if (property.type === "Property" && propertyKey(property) === "name") {
-      const name = stringValue(unwrap(child(property, "value")));
-      const callStart = callee?.start ?? call.start;
-      return name ? { name, position: callStart } : null;
-    }
-  }
-  return null;
+  const name = definitionName(options);
+  const callStart = callee?.start ?? call.start;
+  return name ? { name, position: callStart } : null;
 }
 
 function importedFromEffectUi(node: AstNode | null, scope: Scope): boolean {
@@ -224,16 +235,41 @@ function isDefinition(
 
 // `Def.make({ view })`, `Def.view(fn)` and `Def.fragment(fn)` hand `h` to
 // their function first.
-function seedFromDefinitionMethods(call: CallRecord, context: Context) {
-  const callee = unwrap(child(call.node, "callee"));
-  if (callee?.type !== "MemberExpression" || callee.computed === true) {
-    return;
+function markOptionsView(options: AstNode, scope: Scope, context: Context) {
+  for (const property of children(options, "properties")) {
+    if (property.type === "Property" && propertyKey(property) === "view") {
+      markParameter(
+        resolveFunction(child(property, "value"), scope, context),
+        0,
+        context
+      );
+    }
   }
-  const method = nameOf(child(callee, "property"));
-  if (!isDefinition(child(callee, "object"), call.scope, context)) {
+}
+
+// The callee of `Def.<method>(...)`, when `Def` is a component definition.
+function definitionMethodOf(
+  callee: AstNode | null,
+  scope: Scope,
+  context: Context
+): AstNode | null {
+  if (callee?.type !== "MemberExpression" || callee.computed === true) {
+    return null;
+  }
+  return isDefinition(child(callee, "object"), scope, context) ? callee : null;
+}
+
+function seedFromDefinitionMethods(call: CallRecord, context: Context) {
+  const callee = definitionMethodOf(
+    unwrap(child(call.node, "callee")),
+    call.scope,
+    context
+  );
+  if (!callee) {
     return;
   }
 
+  const method = nameOf(child(callee, "property"));
   const first = children(call.node, "arguments")[0] ?? null;
   if (method === "view" || method === "fragment") {
     markParameter(resolveFunction(first, call.scope, context), 0, context);
@@ -241,17 +277,8 @@ function seedFromDefinitionMethods(call: CallRecord, context: Context) {
   }
 
   const options = unwrap(first);
-  if (method !== "make" || options?.type !== "ObjectExpression") {
-    return;
-  }
-  for (const property of children(options, "properties")) {
-    if (property.type === "Property" && propertyKey(property) === "view") {
-      markParameter(
-        resolveFunction(child(property, "value"), call.scope, context),
-        0,
-        context
-      );
-    }
+  if (method === "make" && options?.type === "ObjectExpression") {
+    markOptionsView(options, call.scope, context);
   }
 }
 
@@ -270,12 +297,25 @@ function resolveFunction(
     return expression;
   }
 
-  const name = nameOf(expression);
-  const binding = name ? scope.lookup(name) : undefined;
+  const binding = lookupBinding(expression, scope);
   if (binding?.fn) {
     return binding.fn;
   }
 
+  return resolveBoundFunction(binding, scope, context);
+}
+
+function lookupBinding(expression: AstNode | null, scope: Scope) {
+  const name = nameOf(expression);
+  return name ? scope.lookup(name) : undefined;
+}
+
+// A variable bound to a function, or to `Def.view(fn)` / `Def.fragment(fn)`.
+function resolveBoundFunction(
+  binding: ReturnType<typeof lookupBinding>,
+  scope: Scope,
+  context: Context
+): AstNode | null {
   const init = binding?.declarator
     ? unwrap(child(binding.declarator, "init"))
     : null;
@@ -283,23 +323,31 @@ function resolveFunction(
     return init;
   }
 
-  if (init?.type === "CallExpression") {
-    const callee = unwrap(child(init, "callee"));
-    const method =
-      callee?.type === "MemberExpression"
-        ? nameOf(child(callee, "property"))
-        : null;
-    const wrapped = unwrap(children(init, "arguments")[0] ?? null);
-    if (
-      (method === "view" || method === "fragment") &&
-      isDefinition(child(callee ?? init, "object"), scope, context) &&
-      isFunction(wrapped)
-    ) {
-      return wrapped;
-    }
-  }
+  return init?.type === "CallExpression"
+    ? wrappedDefinitionFunction(init, scope, context)
+    : null;
+}
 
-  return null;
+// `Def.view(fn)` or `Def.fragment(fn)`: the wrapped function, when the callee
+// is a component definition.
+function wrappedDefinitionFunction(
+  call: AstNode,
+  scope: Scope,
+  context: Context
+): AstNode | null {
+  const callee = unwrap(child(call, "callee"));
+  if (callee?.type !== "MemberExpression" || callee.computed === true) {
+    return null;
+  }
+  const method = nameOf(child(callee, "property"));
+  if (method !== "view" && method !== "fragment") {
+    return null;
+  }
+  if (!isDefinition(child(callee, "object"), scope, context)) {
+    return null;
+  }
+  const wrapped = unwrap(children(call, "arguments")[0] ?? null);
+  return isFunction(wrapped) ? wrapped : null;
 }
 
 function markParameter(
@@ -339,38 +387,51 @@ function propagate(calls: readonly CallRecord[], context: Context) {
   while (changed) {
     changed = false;
     for (const { node, scope } of calls) {
-      const callee = unwrap(child(node, "callee"));
-      const args = children(node, "arguments");
-
-      if (
-        callee?.type === "MemberExpression" &&
-        callee.computed !== true &&
-        nameOf(child(callee, "property")) === "lazy" &&
-        isHelper(child(callee, "object"), scope, context)
-      ) {
-        changed =
-          markParameter(
-            resolveFunction(args[0] ?? null, scope, context),
-            0,
-            context
-          ) || changed;
-        continue;
-      }
-
-      const fn =
-        callee?.type === "Identifier"
-          ? resolveFunction(callee, scope, context)
-          : null;
-      if (!fn) {
-        continue;
-      }
-      args.forEach((arg, argIndex) => {
-        if (isHelper(arg, scope, context)) {
-          changed = markParameter(fn, argIndex, context) || changed;
-        }
-      });
+      changed = markFromCall(node, scope, context) || changed;
     }
   }
+}
+
+function isHelperLazyCall(
+  callee: AstNode | null,
+  scope: Scope,
+  context: Context
+): boolean {
+  return (
+    callee?.type === "MemberExpression" &&
+    callee.computed !== true &&
+    nameOf(child(callee, "property")) === "lazy" &&
+    isHelper(child(callee, "object"), scope, context)
+  );
+}
+
+// Returns whether this call marked a new helper parameter.
+function markFromCall(node: AstNode, scope: Scope, context: Context): boolean {
+  const callee = unwrap(child(node, "callee"));
+  const args = children(node, "arguments");
+
+  if (isHelperLazyCall(callee, scope, context)) {
+    return markParameter(
+      resolveFunction(args[0] ?? null, scope, context),
+      0,
+      context
+    );
+  }
+
+  const fn =
+    callee?.type === "Identifier"
+      ? resolveFunction(callee, scope, context)
+      : null;
+  if (!fn) {
+    return false;
+  }
+  let changed = false;
+  args.forEach((arg, argIndex) => {
+    if (isHelper(arg, scope, context)) {
+      changed = markParameter(fn, argIndex, context) || changed;
+    }
+  });
+  return changed;
 }
 
 function collectSites(
@@ -405,40 +466,49 @@ function collectSites(
   return { sites, skipped };
 }
 
-function collectMemberSite(
+function collectNamedSite(
+  name: string | null,
+  member: AstNode,
+  parent: AstNode | null,
+  isCallee: boolean,
+  sites: ElementSite[],
+  skipped: SkippedSite[]
+) {
+  if (name === "el") {
+    if (isCallee && parent !== null && parent.optional !== true) {
+      sites.push({ kind: "el", at: parent.end, position: parent.start });
+    }
+    return;
+  }
+  if (!name || !ELEMENT_TAGS.has(name)) {
+    return;
+  }
+  if (isCallee && parent !== null) {
+    collectCallSite(member, parent, sites, skipped);
+    return;
+  }
+  collectValueSite(member, parent, sites, skipped);
+}
+
+function collectCallSite(
+  member: AstNode,
+  parent: AstNode,
+  sites: ElementSite[],
+  skipped: SkippedSite[]
+) {
+  if (parent.optional === true) {
+    skipped.push({ reason: "optional-call", position: member.start });
+    return;
+  }
+  sites.push({ kind: "call", at: member.end, position: member.start });
+}
+
+function collectValueSite(
   member: AstNode,
   parent: AstNode | null,
   sites: ElementSite[],
   skipped: SkippedSite[]
 ) {
-  const name = nameOf(child(member, "property"));
-  if (member.computed === true) {
-    skipped.push({ reason: "computed-member", position: member.start });
-    return;
-  }
-
-  const isCallee =
-    parent?.type === "CallExpression" && child(parent, "callee") === member;
-  if (name === "el") {
-    if (isCallee && parent.optional !== true) {
-      sites.push({ kind: "el", at: parent.end, position: parent.start });
-    }
-    return;
-  }
-
-  if (!name || !ELEMENT_TAGS.has(name)) {
-    return;
-  }
-
-  if (isCallee) {
-    if (parent.optional === true) {
-      skipped.push({ reason: "optional-call", position: member.start });
-      return;
-    }
-    sites.push({ kind: "call", at: member.end, position: member.start });
-    return;
-  }
-
   if (
     parent?.type === "MemberExpression" &&
     child(parent, "object") === member
@@ -458,6 +528,23 @@ function collectMemberSite(
     end: member.end,
     position: member.start,
   });
+}
+
+function collectMemberSite(
+  member: AstNode,
+  parent: AstNode | null,
+  sites: ElementSite[],
+  skipped: SkippedSite[]
+) {
+  if (member.computed === true) {
+    skipped.push({ reason: "computed-member", position: member.start });
+    return;
+  }
+
+  const name = nameOf(child(member, "property"));
+  const isCallee =
+    parent?.type === "CallExpression" && child(parent, "callee") === member;
+  collectNamedSite(name, member, parent, isCallee, sites, skipped);
 }
 
 function isAssignmentTarget(member: AstNode, parent: AstNode | null): boolean {
