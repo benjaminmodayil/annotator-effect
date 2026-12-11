@@ -265,17 +265,23 @@ describe("Annotator.layer", () => {
     ).toEqual(["/App", "/App/Child[c1]"]);
   });
 
-  it("is a no-op unless enabled or started by the dev client", async () => {
-    const owner = await withMountedApp(
-      () => getAgent().ownerOf(document.querySelector("#app-title")!),
-      Annotator.layer()
+  it("tracks mounted components only when enabled", async () => {
+    const owner = (container: HTMLElement) =>
+      getAgent().ownerOf(container.querySelector("#app-title")!);
+
+    await withMountedApp((container) => {
+      expect(owner(container)).toBeUndefined();
+      expect(
+        document.querySelector("[data-mikuexe-annotator-root]")
+      ).toBeNull();
+      expect(slots[HOOK]).toBeUndefined();
+    }, Annotator.layer());
+
+    await withMountedApp(
+      (container) => {
+        expect(owner(container)?.component).toBe("App");
+      },
+      Annotator.layer({ enabled: true })
     );
-    expect(owner).toBeUndefined();
-    expect(Annotator.start()).toEqual({
-      update: expect.any(Function),
-      stop: expect.any(Function),
-    });
-    expect(document.querySelector("[data-mikuexe-annotator-root]")).toBeNull();
-    expect(slots[HOOK]).toBeUndefined();
   });
 });
