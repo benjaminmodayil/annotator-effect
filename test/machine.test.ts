@@ -196,7 +196,7 @@ describe("overlay state machine", () => {
   });
 
   it("toggles a session on and off, discarding its annotations", () => {
-    expect(picking).toEqual({
+    expect(run(initialOverlayState, { type: "Toggled" })).toEqual({
       status: "picking",
       annotations: [],
       notice: null,
@@ -220,8 +220,14 @@ describe("overlay state machine", () => {
   });
 
   it("opens a draft on pick and saves a trimmed note", () => {
-    expect(drafting.status).toBe("drafting");
-    expect(withOne).toMatchObject({
+    const draft = run(picking, { type: "Picked", target: a, extend: false });
+    expect(draft.status).toBe("drafting");
+    const result = run(
+      draft,
+      { type: "EditedNote", note: "  Make it bigger  " },
+      { type: "SavedDraft", id: "one" }
+    );
+    expect(result).toMatchObject({
       status: "picking",
       annotations: [{ id: "one", note: "Make it bigger", targets: [a] }],
     });
@@ -290,6 +296,7 @@ describe("overlay state machine", () => {
 
   it("previews idempotently and closes the preview", () => {
     const previewed = run(withOne, { type: "PreviewedAnnotation", id: "one" });
+    expect(previewed).toMatchObject({ previewId: "one" });
     expect(
       transition(previewed, { type: "PreviewedAnnotation", id: "one" }).state
     ).toBe(previewed);
