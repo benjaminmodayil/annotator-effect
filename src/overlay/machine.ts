@@ -172,6 +172,13 @@ const linkTarget = (
     ? annotation
     : { ...annotation, targets: [...annotation.targets, target] };
 
+const dismissTransitions = {
+  Toggled: () => idle,
+  Cancelled: () => idle,
+  PressedEscape: (state: StateOf<"drafting" | "linking">) =>
+    picking(state, state.hovered),
+};
+
 const table: TransitionTable = {
   idle: {
     Toggled: () => startSession(),
@@ -257,9 +264,7 @@ const table: TransitionTable = {
     FailedCollect: reject,
   },
   drafting: {
-    Toggled: () => idle,
-    Cancelled: () => idle,
-    PressedEscape: (state) => picking(state, state.hovered),
+    ...dismissTransitions,
     Hovered: (state, event) => withHover(state, event.target),
     Picked: (state, event) => {
       const { draft } = state;
@@ -328,9 +333,7 @@ const table: TransitionTable = {
     FailedCollect: reject,
   },
   linking: {
-    Toggled: () => idle,
-    Cancelled: () => idle,
-    PressedEscape: (state) => picking(state, state.hovered),
+    ...dismissTransitions,
     Hovered: (state, event) => withHover(state, event.target),
     Picked: (state, event) =>
       picking(
