@@ -1,6 +1,7 @@
 import { createAnnotationId } from "../capture.js";
 import { formatLocation } from "../format.js";
 import type { AnnotationTarget } from "../types.js";
+import type { Rect } from "./rect.js";
 import { isSessionActive } from "./machine.js";
 import type {
   Draft,
@@ -11,13 +12,6 @@ import type {
   StoredAnnotation,
   Transition,
 } from "./machine.js";
-
-export type Rect = {
-  readonly top: number;
-  readonly left: number;
-  readonly width: number;
-  readonly height: number;
-};
 
 export type RenderContext = {
   readonly dispatch: (event: OverlayEvent) => Transition;
