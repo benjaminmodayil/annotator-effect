@@ -5,7 +5,8 @@ import { formatLocation } from "../format.js";
 import { readAgent } from "../runtime/agent.js";
 import type { Annotation, AnnotatorTarget } from "../types.js";
 import type { StoredAnnotation } from "./machine.js";
-import type { Rect } from "./view.js";
+import { getRect } from "./rect.js";
+export { getRect };
 
 export type ResolvedTarget = {
   readonly document: Document | null;
@@ -65,21 +66,6 @@ function contentDocumentOf(frame: HTMLIFrameElement): Document | null {
   } catch {
     return null;
   }
-}
-
-export function getRect(
-  element: Element,
-  frame: HTMLIFrameElement | null
-): Rect {
-  const rect = element.getBoundingClientRect();
-  const frameRect = frame?.getBoundingClientRect();
-
-  return {
-    top: rect.top + (frameRect?.top ?? 0),
-    left: rect.left + (frameRect?.left ?? 0),
-    width: rect.width,
-    height: rect.height,
-  };
 }
 
 export function stripAnnotations(
