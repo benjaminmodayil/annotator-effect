@@ -101,8 +101,10 @@ function createPointerHandlers(
     }
     const element = pickable(event);
     const state = loop.state();
-    const hovered = acceptsPicks(state) ? state.hovered : null;
-    if (hovered?.element === element) {
+    const hoveredElement = acceptsPicks(state)
+      ? state.hovered?.element
+      : undefined;
+    if (hoveredElement === (element ?? undefined)) {
       return;
     }
     loop.dispatch({

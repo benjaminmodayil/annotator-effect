@@ -10,5 +10,10 @@
   "health": {
     // Test files: long describe() blocks and test churn are not production maintainability debt.
     "ignore": ["**/*.test.ts", "test/**"]
+  },
+  // The fixture app stays a standalone Vite root, so its minimal Collapsible
+  // mirrors the example component instead of importing across roots.
+  "duplicates": {
+    "ignore": ["test/fixtures/app/src/Collapsible.ts"]
   }
 }

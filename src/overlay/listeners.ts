@@ -94,8 +94,6 @@ function createToggleHandler(context: OverlayContext, loop: OverlayLoop) {
 }
 
 function keyTargets(context: OverlayContext): Document[] {
-  return [context.hostDocument, context.target().document].filter(
-    (doc, index, all): doc is Document =>
-      doc !== null && all.indexOf(doc) === index
-  );
+  const documents = [context.hostDocument, context.target().document];
+  return [...new Set(documents.filter((doc): doc is Document => doc !== null))];
 }
