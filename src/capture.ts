@@ -79,12 +79,13 @@ export function parseSourceAttribute(
   }
 
   const match = /^(.+):(\d+):(\d+)$/.exec(value);
-  if (!match?.[1] || !match[2] || !match[3]) {
+  const filePath = match?.[1];
+  if (!filePath) {
     return null;
   }
 
   return {
-    filePath: match[1],
+    filePath,
     lineNumber: Number(match[2]),
     columnNumber: Number(match[3]),
   };
