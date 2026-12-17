@@ -92,8 +92,8 @@ export function transformModule(
       `${options.filePath}:${position.line}:${position.column}`
     );
     const needs = annotateSite(output, site, location);
-    used.tag = used.tag || needs.tag;
-    used.call = used.call || needs.call;
+    used.tag = [used.tag, needs.tag].some(Boolean);
+    used.call = [used.call, needs.call].some(Boolean);
   }
 
   const definitions = analysis.definitions.flatMap((definition) => {
@@ -169,8 +169,9 @@ export function createLocator(
       column,
       bias: GREATEST_LOWER_BOUND,
     });
-    return original.line === null || original.column === null
-      ? null
-      : { line: original.line, column: original.column + 1 };
+    if ([original.line === null, original.column === null].some(Boolean)) {
+      return null;
+    }
+    return { line: Number(original.line), column: Number(original.column) + 1 };
   };
 }
