@@ -22,13 +22,13 @@ const HOTKEY_MODIFIERS = new Set([
 export function matchesHotkey(event: KeyboardEvent, hotkey: string): boolean {
   const parsedHotkey = parseHotkey(hotkey);
 
-  return (
-    getPressedKey(event) === parsedHotkey.key &&
-    event.metaKey === parsedHotkey.modifiers.meta &&
-    event.ctrlKey === parsedHotkey.modifiers.ctrl &&
-    event.shiftKey === parsedHotkey.modifiers.shift &&
-    event.altKey === parsedHotkey.modifiers.alt
-  );
+  return [
+    getPressedKey(event) === parsedHotkey.key,
+    event.metaKey === parsedHotkey.modifiers.meta,
+    event.ctrlKey === parsedHotkey.modifiers.ctrl,
+    event.shiftKey === parsedHotkey.modifiers.shift,
+    event.altKey === parsedHotkey.modifiers.alt,
+  ].every(Boolean);
 }
 
 function getPressedKey(event: KeyboardEvent): string {
@@ -47,23 +47,28 @@ function parseHotkey(hotkey: string): ParsedHotkey {
   const parts = hotkey
     .toLowerCase()
     .split("+")
-    .flatMap((part) => {
-      const trimmed = part.trim();
-      return trimmed ? [trimmed] : [];
-    });
+    .map((part) => part.trim())
+    .filter(Boolean);
   const modifierParts = new Set(parts);
   const usesMacMod = modifierParts.has("mod") && isMac();
 
   return {
     key: parts.find((part) => !HOTKEY_MODIFIERS.has(part)),
     modifiers: {
-      meta: modifierParts.has("meta") || modifierParts.has("cmd") || usesMacMod,
-      ctrl:
-        modifierParts.has("ctrl") ||
-        modifierParts.has("control") ||
-        (modifierParts.has("mod") && !usesMacMod),
+      meta: [
+        modifierParts.has("meta"),
+        modifierParts.has("cmd"),
+        usesMacMod,
+      ].some(Boolean),
+      ctrl: [
+        modifierParts.has("ctrl"),
+        modifierParts.has("control"),
+        [modifierParts.has("mod"), !usesMacMod].every(Boolean),
+      ].some(Boolean),
       shift: modifierParts.has("shift"),
-      alt: modifierParts.has("alt") || modifierParts.has("option"),
+      alt: [modifierParts.has("alt"), modifierParts.has("option")].some(
+        Boolean
+      ),
     },
   };
 }

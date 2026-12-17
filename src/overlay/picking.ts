@@ -77,14 +77,19 @@ function createPickable(
     }
 
     const first = path[0] as Node | undefined;
+    if (first?.nodeType !== 1) {
+      return null;
+    }
     const activeDocument = context.target().document;
-    if (first?.nodeType !== 1 || !activeDocument) {
+    if (!activeDocument) {
       return null;
     }
 
     const element = first as Element;
-    return element === activeDocument.body ||
-      element === activeDocument.documentElement
+    return [
+      element === activeDocument.body,
+      element === activeDocument.documentElement,
+    ].some(Boolean)
       ? null
       : element;
   };
@@ -160,7 +165,7 @@ function createClickHandler(
     loop.dispatch({
       type: "Picked",
       target: picked,
-      extend: mouse.metaKey || mouse.ctrlKey,
+      extend: [mouse.metaKey, mouse.ctrlKey].some(Boolean),
     });
   };
 }

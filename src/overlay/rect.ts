@@ -14,8 +14,8 @@ export function getRect(
   const frameRect = frame?.getBoundingClientRect();
 
   return {
-    top: rect.top + (frameRect?.top ?? 0),
-    left: rect.left + (frameRect?.left ?? 0),
+    top: rect.top + (frameRect ? frameRect.top : 0),
+    left: rect.left + (frameRect ? frameRect.left : 0),
     width: rect.width,
     height: rect.height,
   };
