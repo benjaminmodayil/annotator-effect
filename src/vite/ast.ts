@@ -12,11 +12,13 @@ export type AstNode = {
 };
 
 function isNode(value: unknown): value is AstNode {
-  if (typeof value !== "object" || value === null) {
+  if ([typeof value !== "object", value === null].some(Boolean)) {
     return false;
   }
   const node = value as { type?: unknown; start?: unknown };
-  return typeof node.type === "string" && typeof node.start === "number";
+  return [typeof node.type === "string", typeof node.start === "number"].every(
+    Boolean
+  );
 }
 
 export function child(node: AstNode, key: string): AstNode | null {
@@ -90,7 +92,8 @@ export function isFunction(node: AstNode | null): node is FunctionNode {
 /** A function's parameters without a TypeScript `this` parameter. */
 export function parametersOf(fn: AstNode): AstNode[] {
   return children(fn, "params").filter(
-    (param) => !(param.type === "Identifier" && param.name === "this")
+    (param) =>
+      ![param.type === "Identifier", param.name === "this"].every(Boolean)
   );
 }
 

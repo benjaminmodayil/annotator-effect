@@ -51,7 +51,7 @@ export function captureAnnotationTarget(
   return {
     source: resolveSource(element, owner, resolver, componentStack),
     componentPath,
-    instancePath: owner?.path ?? null,
+    instancePath: owner ? owner.path : null,
     componentStack,
     element: {
       tagName: element.tagName.toLowerCase(),
@@ -132,7 +132,7 @@ function siteSource(
   if (!site || !location) {
     return null;
   }
-  const componentName = owner?.component ?? null;
+  const componentName = owner ? owner.component : null;
   if (site === element) {
     return { ...location, componentName, kind: "element" };
   }
@@ -155,7 +155,7 @@ function resolveSource(
 ): AnnotationSource | null {
   const site = closestAcrossShadow(element, SOURCE_SELECTOR);
   const location = parseSourceAttribute(
-    site?.getAttribute(SOURCE_ATTRIBUTE) ?? null
+    site ? site.getAttribute(SOURCE_ATTRIBUTE) : null
   );
   const fromSite = siteSource(element, owner, resolver, site, location);
   if (fromSite) {
@@ -185,11 +185,14 @@ function isSameOwner(
   if (!owner) {
     return true;
   }
+  if (!siteOwner) {
+    return false;
+  }
 
-  return (
-    siteOwner?.instance === owner.instance &&
-    siteOwner.rootPath === owner.rootPath
-  );
+  return [
+    siteOwner.instance === owner.instance,
+    siteOwner.rootPath === owner.rootPath,
+  ].every(Boolean);
 }
 
 function componentPathOf(owner: ComponentOwner): string[] {
@@ -229,10 +232,7 @@ function attempt<T>(read: () => T): T | undefined {
 }
 
 function getOuterHtml(element: Element): string {
-  const html =
-    typeof element.outerHTML === "string"
-      ? element.outerHTML
-      : `<${element.tagName.toLowerCase()}>`;
+  const html = element.outerHTML;
 
   return html.replace(SOURCE_ATTRIBUTE_IN_HTML, "");
 }
@@ -256,7 +256,10 @@ function getSelectorPart(element: Element): string {
     .join("");
 
   const siblingIndex = getNthOfType(element);
-  const needsNth = siblingIndex > 1 || hasFollowingSiblingOfSameType(element);
+  const needsNth = [
+    siblingIndex > 1,
+    hasFollowingSiblingOfSameType(element),
+  ].some(Boolean);
 
   return `${tagName}${classes}${needsNth ? `:nth-of-type(${siblingIndex})` : ""}`;
 }
