@@ -72,7 +72,9 @@ function createKeyHandler(context: OverlayContext, loop: OverlayLoop) {
       return;
     }
 
-    if (keyboard.key === "Escape" && isSessionActive(loop.state())) {
+    if (
+      [keyboard.key === "Escape", isSessionActive(loop.state())].every(Boolean)
+    ) {
       keyboard.preventDefault();
       loop.dispatch({ type: "PressedEscape" });
     }
@@ -84,9 +86,11 @@ function createToggleHandler(context: OverlayContext, loop: OverlayLoop) {
   // overlay; raising again keeps outlines visible over it.
   return (event: Event) => {
     if (
-      isSessionActive(loop.state()) &&
-      event.target !== context.host &&
-      (event as ToggleEvent).newState === "open"
+      [
+        isSessionActive(loop.state()),
+        event.target !== context.host,
+        (event as ToggleEvent).newState === "open",
+      ].every(Boolean)
     ) {
       raise(context.host);
     }
@@ -94,8 +98,6 @@ function createToggleHandler(context: OverlayContext, loop: OverlayLoop) {
 }
 
 function keyTargets(context: OverlayContext): Document[] {
-  return [context.hostDocument, context.target().document].filter(
-    (doc, index, all): doc is Document =>
-      doc !== null && all.indexOf(doc) === index
-  );
+  const documents = [context.hostDocument, context.target().document];
+  return [...new Set(documents.filter((doc): doc is Document => doc !== null))];
 }

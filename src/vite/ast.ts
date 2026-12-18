@@ -12,11 +12,12 @@ export type AstNode = {
 };
 
 function isNode(value: unknown): value is AstNode {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { type?: unknown }).type === "string" &&
-    typeof (value as { start?: unknown }).start === "number"
+  if ([typeof value !== "object", value === null].some(Boolean)) {
+    return false;
+  }
+  const node = value as { type?: unknown; start?: unknown };
+  return [typeof node.type === "string", typeof node.start === "number"].every(
+    Boolean
   );
 }
 
@@ -54,18 +55,20 @@ export function stringValue(node: AstNode | null): string | null {
   return null;
 }
 
+/** Transparent wrappers: a node under one of these holds the node it wraps in `expression`. */
+const WRAPPER_TYPES = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression",
+  "TSTypeAssertion",
+  "TSInstantiationExpression",
+]);
+
 /** Strips parentheses and TypeScript-only wrappers such as `as` and `satisfies`. */
 export function unwrap(node: AstNode | null): AstNode | null {
   let current = node;
-  while (
-    current &&
-    (current.type === "ParenthesizedExpression" ||
-      current.type === "TSAsExpression" ||
-      current.type === "TSSatisfiesExpression" ||
-      current.type === "TSNonNullExpression" ||
-      current.type === "TSTypeAssertion" ||
-      current.type === "TSInstantiationExpression")
-  ) {
+  while (current && WRAPPER_TYPES.has(current.type)) {
     current = child(current, "expression");
   }
   return current;
@@ -89,7 +92,8 @@ export function isFunction(node: AstNode | null): node is FunctionNode {
 /** A function's parameters without a TypeScript `this` parameter. */
 export function parametersOf(fn: AstNode): AstNode[] {
   return children(fn, "params").filter(
-    (param) => !(param.type === "Identifier" && param.name === "this")
+    (param) =>
+      ![param.type === "Identifier", param.name === "this"].every(Boolean)
   );
 }
 

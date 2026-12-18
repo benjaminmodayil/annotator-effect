@@ -102,10 +102,12 @@ function annotateModule(
   context: ModuleHookContext
 ): TransformModuleResult | null {
   if (
-    id.startsWith("\0") ||
-    id.includes("?") ||
-    !SCRIPT_ID.test(id) ||
-    NODE_MODULES.test(id)
+    [
+      id.startsWith("\0"),
+      id.includes("?"),
+      !SCRIPT_ID.test(id),
+      NODE_MODULES.test(id),
+    ].some(Boolean)
   ) {
     return null;
   }
@@ -150,7 +152,9 @@ export function annotatorEffect(
     name: PACKAGE_NAME,
     enforce: "pre",
     apply: (_config, env) =>
-      env.command === "serve" && env.isPreview !== true && !isVitest(),
+      [env.command === "serve", env.isPreview !== true, !isVitest()].every(
+        Boolean
+      ),
     config: () => dependencyPrebundle(),
     configResolved: (config) => {
       state.sourceRoot = options.sourceRoot ?? config.root;
@@ -190,7 +194,7 @@ function resolveVirtualId(id: string, injectClient: boolean) {
   if (id === VIRTUAL_RUNTIME_ID) {
     return RESOLVED_RUNTIME_ID;
   }
-  if (injectClient && id === CLIENT_URL) {
+  if ([injectClient, id === CLIENT_URL].every(Boolean)) {
     return RESOLVED_CLIENT_ID;
   }
   return undefined;
@@ -204,7 +208,7 @@ function loadVirtualModule(
   if (id === RESOLVED_RUNTIME_ID) {
     return runtimeModule;
   }
-  if (injectClient && id === RESOLVED_CLIENT_ID) {
+  if ([injectClient, id === RESOLVED_CLIENT_ID].every(Boolean)) {
     return clientModule(options);
   }
   return undefined;
@@ -272,7 +276,8 @@ function inputMapFor(
   }
 
   const map = combined() as { mappings?: unknown } | null;
-  return map && typeof map.mappings === "string" && map.mappings !== ""
+  const mappings = map?.mappings;
+  return [typeof mappings === "string", mappings !== ""].every(Boolean)
     ? (map as SourceMapInput)
     : null;
 }

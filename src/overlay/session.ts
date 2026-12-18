@@ -113,7 +113,10 @@ export function createContext(
     view,
     settings: () => settings,
     target: () => target,
-    resolver: () => lookupResolver(target.document?.defaultView ?? null),
+    resolver: () => {
+      const document = target.document;
+      return lookupResolver(document ? document.defaultView : null);
+    },
     useSettings: (next) => {
       const targetChanged = next.target !== settings.target;
       settings = next;

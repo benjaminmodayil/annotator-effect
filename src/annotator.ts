@@ -18,6 +18,10 @@ import type {
 
 const RUNNING_KEY = Symbol.for("@mikuexe/annotator-effect/running");
 
+function valueOrDefault<T>(value: T | undefined, fallback: T): T {
+  return value === undefined ? fallback : value;
+}
+
 /**
  * The overlay of this window. Several callers may want it at once (the
  * Vite plugin's client, an app's `start` call with `onCollect`, a `layer`),
@@ -55,10 +59,10 @@ function runningSlot(): { running?: Running } {
 
 function settingsOf(options: AnnotatorOptions): OverlaySettings {
   return {
-    hotkey: options.hotkey ?? DEFAULT_HOTKEY,
-    output: options.output ?? "markdown",
-    position: options.position ?? "bottom-right",
-    target: options.target ?? null,
+    hotkey: valueOrDefault(options.hotkey, DEFAULT_HOTKEY),
+    output: valueOrDefault(options.output, "markdown"),
+    position: valueOrDefault(options.position, "bottom-right"),
+    target: valueOrDefault(options.target, null),
     onCollect: options.onCollect,
   };
 }
@@ -79,10 +83,10 @@ function mergeOptions(
 // A page framed by an annotating parent leaves the overlay to the parent.
 function isAnnotatedByParent(): boolean {
   try {
-    return (
-      window.frameElement?.hasAttribute(FRAME_TARGET_ATTRIBUTE) === true ||
-      getAgent().isOverlaySuppressed()
-    );
+    return [
+      window.frameElement?.hasAttribute(FRAME_TARGET_ATTRIBUTE) === true,
+      getAgent().isOverlaySuppressed(),
+    ].some(Boolean);
   } catch {
     return false;
   }
@@ -95,13 +99,20 @@ function createRunning(options: AnnotatorOptions): Running {
     claims: 0,
   };
   const mount = () => {
-    if (record.overlay || record.claims === 0 || isAnnotatedByParent()) {
+    if (
+      [
+        Boolean(record.overlay),
+        record.claims === 0,
+        isAnnotatedByParent(),
+      ].some(Boolean)
+    ) {
       return;
     }
     record.overlay = mountOverlay(
       document,
       settingsOf(record.options),
-      (view) => (view === window ? getAgent() : (readAgent(view) ?? null))
+      (view) =>
+        view === window ? getAgent() : valueOrDefault(readAgent(view), null)
     );
   };
   const unsubscribe = getAgent().onSuppressOverlay(() => {
@@ -157,7 +168,7 @@ function claimOverlay(options: AnnotatorOptions): AnnotatorHandle {
 }
 
 function start(options: AnnotatorOptions = {}): AnnotatorHandle {
-  if (!isEnabled(options) || typeof document === "undefined") {
+  if (![isEnabled(options), typeof document !== "undefined"].every(Boolean)) {
     return noopHandle;
   }
 
@@ -187,7 +198,9 @@ function combineControllables(
 function layer(options: AnnotatorOptions = {}): Layer.Layer<never> {
   return Layer.effectContext(
     Effect.gen(function* () {
-      if (!isEnabled(options) || typeof document === "undefined") {
+      if (
+        ![isEnabled(options), typeof document !== "undefined"].every(Boolean)
+      ) {
         return Context.empty();
       }
 
