@@ -159,9 +159,7 @@ function installHook(
   // Read for identity and called with the slots object as `this`.
   // eslint-disable-next-line @typescript-eslint/unbound-method
   const currentGetter = descriptor?.get;
-  if (
-    [currentGetter, installedHooks.has(currentGetter as never)].every(Boolean)
-  ) {
+  if (currentGetter && installedHooks.has(currentGetter)) {
     return;
   }
 

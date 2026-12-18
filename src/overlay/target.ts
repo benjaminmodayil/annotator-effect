@@ -5,8 +5,7 @@ import { formatLocation } from "../format.js";
 import { readAgent } from "../runtime/agent.js";
 import type { Annotation, AnnotatorTarget } from "../types.js";
 import type { StoredAnnotation } from "./machine.js";
-import { getRect } from "./rect.js";
-export { getRect };
+export { getRect } from "./rect.js";
 
 export type ResolvedTarget = {
   readonly document: Document | null;

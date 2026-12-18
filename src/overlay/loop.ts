@@ -90,16 +90,9 @@ function createDispatcher(
     }
     deps.picking.current.sync(result.state);
     deps.render();
-    if (
-      [
-        previous.status !== "collecting",
-        result.state.status === "collecting",
-      ].every(Boolean)
-    ) {
-      void deps.collect(
-        (result.state as Extract<OverlayState, { status: "collecting" }>)
-          .annotations
-      );
+    const next = result.state;
+    if (next.status === "collecting" && previous.status !== "collecting") {
+      void deps.collect(next.annotations);
     }
     return result;
   };
