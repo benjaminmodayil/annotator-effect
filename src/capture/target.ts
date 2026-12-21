@@ -1,7 +1,4 @@
-import type {
-  AnnotationTarget,
-  ComponentFrame,
-} from "../types.js";
+import type { AnnotationTarget, ComponentFrame } from "../types.js";
 import { getElementSelector } from "./selector.js";
 import { componentPathOf, resolveSource } from "./source.js";
 import { attempt, getOuterHtml, textLimits, trimText } from "./text.js";

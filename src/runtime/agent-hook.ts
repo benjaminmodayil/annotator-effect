@@ -1,4 +1,4 @@
-import * as BrowserHost from "effect/ui/html/BrowserHost";
+import type * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as MessageLog from "effect/ui/MessageLog";
 
 import { DEVTOOLS_HOOK_KEY } from "../constants.js";

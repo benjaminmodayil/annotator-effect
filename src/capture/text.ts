@@ -1,12 +1,7 @@
-import { SOURCE_ATTRIBUTE } from "../constants.js";
-
 const MAX_TEXT_LENGTH = 240;
 const MAX_HTML_LENGTH = 640;
 // Matches SOURCE_ATTRIBUTE as serialized; outerHTML escapes quotes in values.
-const SOURCE_ATTRIBUTE_IN_HTML = new RegExp(
-  ` ${SOURCE_ATTRIBUTE}="[^"]*"`,
-  "g"
-);
+const SOURCE_ATTRIBUTE_IN_HTML = / data-effect-ui-source="[^"]*"/g;
 
 export function createAnnotationId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {

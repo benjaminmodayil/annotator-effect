@@ -78,14 +78,6 @@ export function isFunction(node: AstNode | null): node is FunctionNode {
   return node !== null && FUNCTION_TYPES.has(node.type);
 }
 
-/** A function's parameters without a TypeScript `this` parameter. */
-export function parametersOf(fn: AstNode): AstNode[] {
-  return children(fn, "params").filter(
-    (param) =>
-      ![param.type === "Identifier", param.name === "this"].every(Boolean)
-  );
-}
-
 /** The plain identifier a parameter binds, through a default value or a TS parameter property. */
 export function parameterIdentifier(param: AstNode): AstNode | null {
   if (param.type === "Identifier") {
