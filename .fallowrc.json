@@ -13,7 +13,7 @@
   },
   // The fixture app stays a standalone Vite root, so its minimal Collapsible
   // mirrors the example component instead of importing across roots.
-  "duplicates": {
+  "duplication": {
     "ignore": ["test/fixtures/app/src/Collapsible.ts"]
   }
 }
