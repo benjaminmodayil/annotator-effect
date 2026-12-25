@@ -262,4 +262,4 @@ pnpm example:dev
 pnpm run check:ci # tests, typecheck, lint, build, example build, production-build guard, publint
 ```
 
-TypeScript 7.0.2 (installed as `typescript-native`) typechecks and builds. TypeScript 6.0.3 stays installed as the engine of typescript-eslint, which does not support 7 yet. Use `pnpm changeset` for user-facing changes.
+TypeScript 7.1.2 (installed as `typescript-native`) typechecks and builds. TypeScript 6.0.3 stays installed as the engine of typescript-eslint, which does not support 7 yet. Use `pnpm changeset` for user-facing changes.
