@@ -4,6 +4,10 @@ packages:
 # 2 days, in minutes.
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
+  # GHSA-69rp-mmxg-f33g: fixed only in minimatch 11.0.23, which needs nonrecursive-glob-match 1.1.11.
+  # https://github.com/isaacs/minimatch/security/advisories/GHSA-69rp-mmxg-f33g
+  - minimatch@11.0.23
+  - "@isaacs/nonrecursive-glob-match@1.1.11"
   - effect@4.2.0
   - vite@8.4.1
   - "@effect/platform-node-shared@4.2.0"
