@@ -91,10 +91,10 @@ const baseRuntimeRules = {
   "sonarjs/cognitive-complexity": ["warn", 12],
   "sonarjs/no-duplicate-string": "warn",
   "unicorn/consistent-function-scoping": "warn",
-  "unicorn/no-array-for-each": "off",
+  "unicorn/name-replacements": "off",
+  "unicorn/no-for-each": "off",
   "unicorn/no-null": "off",
   "unicorn/prefer-module": "off",
-  "unicorn/prevent-abbreviations": "off",
 };
 
 export function baseRuntimePolicy() {
