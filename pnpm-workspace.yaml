@@ -1,6 +1,8 @@
 packages:
   - "."
   - "examples/*"
+# 2 days, in minutes.
+minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
   - effect@4.2.0
   - vite@8.4.1
