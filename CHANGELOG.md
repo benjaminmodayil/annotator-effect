@@ -1,5 +1,11 @@
 # @mikuexe/annotator-effect
 
+## 0.1.3
+
+### Patch Changes
+
+- 5306545: Update `magic-string` to 1.5.3.
+
 ## 0.1.2
 
 ### Patch Changes
