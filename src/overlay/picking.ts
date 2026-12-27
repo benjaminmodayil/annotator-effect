@@ -86,10 +86,8 @@ function createPickable(
     }
 
     const element = first as Element;
-    return [
-      element === activeDocument.body,
-      element === activeDocument.documentElement,
-    ].some(Boolean)
+    return element === activeDocument.body ||
+      element === activeDocument.documentElement
       ? null
       : element;
   };
@@ -165,7 +163,7 @@ function createClickHandler(
     loop.dispatch({
       type: "Picked",
       target: picked,
-      extend: [mouse.metaKey, mouse.ctrlKey].some(Boolean),
+      extend: mouse.metaKey || mouse.ctrlKey,
     });
   };
 }

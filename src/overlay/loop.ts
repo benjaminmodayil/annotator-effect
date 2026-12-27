@@ -73,7 +73,7 @@ function createDispatcher(
   return (event) => {
     const previous = deps.read();
     const result = transition(previous, event);
-    if (![result.accepted, result.state !== previous].every(Boolean)) {
+    if (!result.accepted || result.state === previous) {
       return result;
     }
 
@@ -81,10 +81,8 @@ function createDispatcher(
     // Another top-layer tool, such as the DevTools panel, may have been
     // raised since; each new session status brings the overlay back on top.
     if (
-      [
-        previous.status !== result.state.status,
-        isSessionActive(result.state),
-      ].every(Boolean)
+      previous.status !== result.state.status &&
+      isSessionActive(result.state)
     ) {
       raise(context.host);
     }
@@ -158,7 +156,7 @@ function createRenderer(
   };
 
   const scheduleRender = () => {
-    if ([renderQueued, isDestroyed()].some(Boolean)) {
+    if (renderQueued || isDestroyed()) {
       return;
     }
     renderQueued = true;
