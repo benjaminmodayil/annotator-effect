@@ -1,7 +1,7 @@
 import type { AstNode } from "./ast-types.js";
 
 export function isNode(value: unknown): value is AstNode {
-  if ([typeof value !== "object", value === null].some(Boolean)) {
+  if (typeof value !== "object" || value === null) {
     return false;
   }
   const node = value as { type?: unknown; start?: unknown };
