@@ -22,7 +22,6 @@ export { walk } from "./ast-walk.js";
 /** A function's parameters without a TypeScript `this` parameter. */
 export function parametersOf(fn: AstNode): AstNode[] {
   return children(fn, "params").filter(
-    (param) =>
-      ![param.type === "Identifier", param.name === "this"].every(Boolean)
+    (param) => !(param.type === "Identifier" && param.name === "this")
   );
 }

@@ -95,14 +95,11 @@ function isSameOwner(
   if (!owner) {
     return true;
   }
-  if (!siteOwner) {
-    return false;
-  }
 
-  return [
-    siteOwner.instance === owner.instance,
-    siteOwner.rootPath === owner.rootPath,
-  ].every(Boolean);
+  return (
+    siteOwner?.instance === owner.instance &&
+    siteOwner.rootPath === owner.rootPath
+  );
 }
 
 export function componentPathOf(owner: ComponentOwner): string[] {

@@ -39,10 +39,7 @@ function getSelectorPart(element: Element): string {
     .join("");
 
   const siblingIndex = getNthOfType(element);
-  const needsNth = [
-    siblingIndex > 1,
-    hasFollowingSiblingOfSameType(element),
-  ].some(Boolean);
+  const needsNth = siblingIndex > 1 || hasFollowingSiblingOfSameType(element);
 
   return `${tagName}${classes}${needsNth ? `:nth-of-type(${siblingIndex})` : ""}`;
 }

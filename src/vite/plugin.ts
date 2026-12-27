@@ -102,12 +102,10 @@ function annotateModule(
   context: ModuleHookContext
 ): TransformModuleResult | null {
   if (
-    [
-      id.startsWith("\0"),
-      id.includes("?"),
-      !SCRIPT_ID.test(id),
-      NODE_MODULES.test(id),
-    ].some(Boolean)
+    id.startsWith("\0") ||
+    id.includes("?") ||
+    !SCRIPT_ID.test(id) ||
+    NODE_MODULES.test(id)
   ) {
     return null;
   }
@@ -194,7 +192,7 @@ function resolveVirtualId(id: string, injectClient: boolean) {
   if (id === VIRTUAL_RUNTIME_ID) {
     return RESOLVED_RUNTIME_ID;
   }
-  if ([injectClient, id === CLIENT_URL].every(Boolean)) {
+  if (injectClient && id === CLIENT_URL) {
     return RESOLVED_CLIENT_ID;
   }
   return undefined;
@@ -208,7 +206,7 @@ function loadVirtualModule(
   if (id === RESOLVED_RUNTIME_ID) {
     return runtimeModule;
   }
-  if ([injectClient, id === RESOLVED_CLIENT_ID].every(Boolean)) {
+  if (injectClient && id === RESOLVED_CLIENT_ID) {
     return clientModule(options);
   }
   return undefined;
@@ -276,8 +274,7 @@ function inputMapFor(
   }
 
   const map = combined() as { mappings?: unknown } | null;
-  const mappings = map?.mappings;
-  return [typeof mappings === "string", mappings !== ""].every(Boolean)
+  return map && typeof map.mappings === "string" && map.mappings !== ""
     ? (map as SourceMapInput)
     : null;
 }

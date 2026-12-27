@@ -83,10 +83,10 @@ function mergeOptions(
 // A page framed by an annotating parent leaves the overlay to the parent.
 function isAnnotatedByParent(): boolean {
   try {
-    return [
-      window.frameElement?.hasAttribute(FRAME_TARGET_ATTRIBUTE) === true,
-      getAgent().isOverlaySuppressed(),
-    ].some(Boolean);
+    return (
+      window.frameElement?.hasAttribute(FRAME_TARGET_ATTRIBUTE) === true ||
+      getAgent().isOverlaySuppressed()
+    );
   } catch {
     return false;
   }
@@ -99,13 +99,7 @@ function createRunning(options: AnnotatorOptions): Running {
     claims: 0,
   };
   const mount = () => {
-    if (
-      [
-        Boolean(record.overlay),
-        record.claims === 0,
-        isAnnotatedByParent(),
-      ].some(Boolean)
-    ) {
+    if (record.overlay || record.claims === 0 || isAnnotatedByParent()) {
       return;
     }
     record.overlay = mountOverlay(
@@ -168,7 +162,7 @@ function claimOverlay(options: AnnotatorOptions): AnnotatorHandle {
 }
 
 function start(options: AnnotatorOptions = {}): AnnotatorHandle {
-  if (![isEnabled(options), typeof document !== "undefined"].every(Boolean)) {
+  if (!isEnabled(options) || typeof document === "undefined") {
     return noopHandle;
   }
 
@@ -198,9 +192,7 @@ function combineControllables(
 function layer(options: AnnotatorOptions = {}): Layer.Layer<never> {
   return Layer.effectContext(
     Effect.gen(function* () {
-      if (
-        ![isEnabled(options), typeof document !== "undefined"].every(Boolean)
-      ) {
+      if (!isEnabled(options) || typeof document === "undefined") {
         return Context.empty();
       }
 
