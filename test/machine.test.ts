@@ -169,16 +169,17 @@ describe("overlay state machine", () => {
     }
 
     it("accepts every pair not listed as rejected", () => {
-      const refused = (Object.keys(states) as OverlayStatus[]).flatMap(
-        (status) =>
-          (Object.keys(sampleEvents) as OverlayEventType[])
-            .filter((type) => !rejected[status].includes(type))
-            .filter(
-              (type) => !transition(states[status], sampleEvents[type]).accepted
-            )
-            .map((type) => `${type} while ${status}`)
-      );
-      expect(refused).toEqual([]);
+      for (const status of Object.keys(states) as OverlayStatus[]) {
+        for (const type of Object.keys(sampleEvents) as OverlayEventType[]) {
+          if (rejected[status].includes(type)) {
+            continue;
+          }
+          expect(
+            transition(states[status], sampleEvents[type]).accepted,
+            `${type} while ${status}`
+          ).toBe(true);
+        }
+      }
     });
 
     it("rejects events that name an unknown annotation", () => {
@@ -364,10 +365,20 @@ describe("overlay state machine", () => {
     };
     const types = Object.keys(sampleEvents) as OverlayEventType[];
     const violations: string[] = [];
+    const visited = new Set<OverlayStatus>();
+    const seeded = run(
+      drafting,
+      { type: "EditedNote", note: "A saved annotation" },
+      { type: "SavedDraft", id: "seed" }
+    );
     for (let runIndex = 0; runIndex < 200; runIndex++) {
-      let state: OverlayState = initialOverlayState;
+      let state: OverlayState =
+        runIndex % 2 === 0 ? initialOverlayState : seeded;
       for (let step = 0; step < 40; step++) {
         const type = types[Math.floor(random() * types.length)]!;
+        const sample = sampleEvents[type];
+        const annotation =
+          state.status === "idle" ? undefined : state.annotations[0];
         const event: OverlayEvent =
           type === "Picked"
             ? {
@@ -377,12 +388,22 @@ describe("overlay state machine", () => {
               }
             : type === "SavedDraft"
               ? { type, id: `id-${runIndex}-${step}` }
-              : sampleEvents[type];
+              : "id" in sample && annotation
+                ? { ...sample, id: annotation.id }
+                : sample;
         state = transition(state, event).state;
+        visited.add(state.status);
         violations.push(...invariantViolations(state));
       }
     }
     expect(violations).toEqual([]);
+    expect([...visited].sort()).toEqual([
+      "collecting",
+      "drafting",
+      "idle",
+      "linking",
+      "picking",
+    ]);
   });
 });
 
