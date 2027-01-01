@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-export const CollapsibleMessage = UiSchema.TaggedEnum({ ClickedToggle: {} });
+const CollapsibleMessage = UiSchema.TaggedEnum({ ClickedToggle: {} });
 
 export const Collapsible = Html.component({
   name: "Collapsible",
