@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "@mikuexe/annotator-effect": "workspace:*",
-    "effect": "4.2.2"
+    "effect": "4.2.3"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.2",
-    "@effect/ui-devtools": "4.2.2",
+    "@effect/platform-node": "4.2.3",
+    "@effect/ui-devtools": "4.2.3",
     "vite": "8.4.6"
   }
 }
