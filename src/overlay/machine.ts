@@ -164,6 +164,21 @@ const findAnnotation = (session: Session, id: string) =>
 const withoutAnnotation = (session: Session, id: string) =>
   session.annotations.filter((annotation) => annotation.id !== id);
 
+function deleteAnnotation(
+  state: StateOf<"drafting" | "linking">,
+  event: EventOf<"DeletedAnnotation">,
+  activeId: string | null
+): OverlayState | typeof reject {
+  if (!findAnnotation(state, event.id)) {
+    return reject;
+  }
+
+  const annotations = withoutAnnotation(state, event.id);
+  return activeId === event.id
+    ? picking({ annotations, notice: null }, state.hovered)
+    : { ...state, annotations };
+}
+
 const linkTarget = (
   annotation: StoredAnnotation,
   target: PickedTarget
@@ -317,16 +332,8 @@ const table: TransitionTable = {
     PreviewedAnnotation: reject,
     ClosedPreview: reject,
     EditedAnnotation: reject,
-    DeletedAnnotation: (state, event) => {
-      if (!findAnnotation(state, event.id)) {
-        return reject;
-      }
-
-      const annotations = withoutAnnotation(state, event.id);
-      return state.draft.editingId === event.id
-        ? picking({ annotations, notice: null }, state.hovered)
-        : { ...state, annotations };
-    },
+    DeletedAnnotation: (state, event) =>
+      deleteAnnotation(state, event, state.draft.editingId),
     StartedLinking: reject,
     RequestedCollect: reject,
     SucceededCollect: reject,
@@ -353,16 +360,8 @@ const table: TransitionTable = {
     PreviewedAnnotation: reject,
     ClosedPreview: reject,
     EditedAnnotation: reject,
-    DeletedAnnotation: (state, event) => {
-      if (!findAnnotation(state, event.id)) {
-        return reject;
-      }
-
-      const annotations = withoutAnnotation(state, event.id);
-      return state.annotationId === event.id
-        ? picking({ annotations, notice: null }, state.hovered)
-        : { ...state, annotations };
-    },
+    DeletedAnnotation: (state, event) =>
+      deleteAnnotation(state, event, state.annotationId),
     StartedLinking: reject,
     RequestedCollect: reject,
     SucceededCollect: reject,

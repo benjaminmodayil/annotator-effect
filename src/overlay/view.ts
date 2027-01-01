@@ -281,15 +281,25 @@ function placeNearRect(
   };
 }
 
+function placeNearTarget(
+  target: PickedTarget | undefined,
+  context: RenderContext,
+  dialog: { height: number; width: number }
+): { top: number; left: number } {
+  const rect = target
+    ? context.rectOf(target.element, target.frame)
+    : { top: 8, left: 8, width: 0, height: 0 };
+  return placeNearRect(rect, context.viewport, dialog);
+}
+
 function previewPlacement(
   annotation: StoredAnnotation,
   context: RenderContext
 ): { top: number; left: number } {
-  const first = annotation.targets[0];
-  const rect = first
-    ? context.rectOf(first.element, first.frame)
-    : { top: 8, left: 8, width: 0, height: 0 };
-  return placeNearRect(rect, context.viewport, { height: 120, width: 268 });
+  return placeNearTarget(annotation.targets[0], context, {
+    height: 120,
+    width: 268,
+  });
 }
 
 function previewDialog(
@@ -403,11 +413,10 @@ function draftPlacement(
   targets: readonly PickedTarget[],
   context: RenderContext
 ): { top: number; left: number } {
-  const last = targets[targets.length - 1];
-  const rect = last
-    ? context.rectOf(last.element, last.frame)
-    : { top: 8, left: 8, width: 0, height: 0 };
-  return placeNearRect(rect, context.viewport, { height: 260, width: 340 });
+  return placeNearTarget(targets[targets.length - 1], context, {
+    height: 260,
+    width: 340,
+  });
 }
 
 function draftTextarea(
