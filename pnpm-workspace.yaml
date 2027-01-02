@@ -4,6 +4,10 @@ packages:
 # 2 days, in minutes.
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
+  # GHSA-g2q5-q47w-mgwf and GHSA-crgq-37j7-w85h: fixed only in js-yaml 3.16.0, 4.4.0 and 5.7.0.
+  # https://github.com/nodeca/js-yaml/security/advisories/GHSA-g2q5-q47w-mgwf
+  # https://github.com/nodeca/js-yaml/security/advisories/GHSA-crgq-37j7-w85h
+  - js-yaml@5.7.0
   # GHSA-69rp-mmxg-f33g: fixed only in minimatch 11.0.23, which needs nonrecursive-glob-match 1.1.11.
   # https://github.com/isaacs/minimatch/security/advisories/GHSA-69rp-mmxg-f33g
   # GHSA-p9q2-3w37-w9wr: fixed only in minimatch 11.0.25, which needs nonrecursive-glob-match 1.1.13.
